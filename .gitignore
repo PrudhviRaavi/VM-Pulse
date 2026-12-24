@@ -1,0 +1,74 @@
+# Python environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.token
+
+# Runtime databases
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Logs
+*.log
+logs/
+
+# Generated monitoring reports
+exports/
+generated_reports/
+*-usage.csv
+*-report.pdf
+verify_report.pdf
+
+# Outdated local guide excluded from repository
+VM-Pulse-Guide.pdf
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Testing and coverage artifacts
+.coverage
+htmlcov/
+coverage.xml
+
+# Virtual machine files
+*.iso
+*.vdi
+*.vmdk
+*.vhd
+*.vhdx
+*.ova
+*.ovf
+*.vbox
+*.vbox-prev
+*.sav
+
+# Temporary files
+*.tmp
+*.bak
+*.zip

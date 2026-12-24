@@ -1,0 +1,132 @@
+/* VM Pulse 2.0 Design Tokens — Light & Dark Themes */
+:root {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Light Mode Palette */
+  --bg: #F6F8FC;
+  --sidebar-bg: #FFFFFF;
+  --card: #FFFFFF;
+  --card-hover: #FAFCFF;
+  --surface-subtle: #F1F5F9;
+  --surface-hover: #E8EEF5;
+  --surface-elevated: #FFFFFF;
+  --text: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --accent: #0D9488;
+  --accent-hover: #0F766E;
+  --accent-soft: rgba(13, 148, 136, 0.11);
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
+
+  /* Resource Colors */
+  --cpu: #0D9488;
+  --cpu-soft: rgba(13, 148, 136, 0.12);
+  --ram: #4F46E5;
+  --ram-soft: rgba(79, 70, 229, 0.12);
+  --disk: #9333EA;
+  --disk-soft: rgba(147, 51, 234, 0.12);
+  --net-down: #2563EB;
+  --net-down-soft: rgba(37, 99, 235, 0.12);
+  --net-up: #0891B2;
+  --net-up-soft: rgba(8, 145, 178, 0.12);
+
+  /* Semantic Status Colors */
+  --healthy: #059669;
+  --healthy-bg: #ECFDF5;
+  --healthy-border: #A7F3D0;
+  --warning: #B45309;
+  --warning-bg: #FFFBEB;
+  --warning-border: #FDE68A;
+  --critical: #DC2626;
+  --critical-bg: #FEF2F2;
+  --critical-border: #FECACA;
+  --offline: #64748B;
+  --offline-bg: #F1F5F9;
+  --offline-border: #CBD5E1;
+
+  /* Chart Tokens */
+  --chart-grid: #E2E8F0;
+  --chart-axis: #64748B;
+  --chart-crosshair: #94A3B8;
+  --tooltip-bg: #0F172A;
+  --tooltip-text: #F8FAFC;
+  --tooltip-border: #1E293B;
+
+  /* Shadows & Radii */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07);
+  --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.14);
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 13px;
+  --sidebar-width: 244px;
+  --sidebar-collapsed-width: 72px;
+  --topbar-height: 64px;
+}
+
+html[data-theme="dark"] {
+  --bg: #0B1120;
+  --sidebar-bg: #0F172A;
+  --card: #151E30;
+  --card-hover: #1A253B;
+  --surface-subtle: #1E293B;
+  --surface-hover: #263349;
+  --surface-elevated: #1E293B;
+  --text: #F1F5F9;
+  --text-secondary: #A3B3C6;
+  --text-muted: #7C8EA6;
+  --accent: #2DD4BF;
+  --accent-hover: #14B8A6;
+  --accent-soft: rgba(45, 212, 191, 0.14);
+  --border: #273449;
+  --border-strong: #3B4C68;
+
+  --cpu: #2DD4BF;
+  --cpu-soft: rgba(45, 212, 191, 0.14);
+  --ram: #818CF8;
+  --ram-soft: rgba(129, 140, 248, 0.14);
+  --disk: #C084FC;
+  --disk-soft: rgba(192, 132, 252, 0.14);
+  --net-down: #60A5FA;
+  --net-down-soft: rgba(96, 165, 250, 0.14);
+  --net-up: #22D3EE;
+  --net-up-soft: rgba(34, 211, 238, 0.14);
+
+  --healthy: #34D399;
+  --healthy-bg: rgba(52, 211, 153, 0.13);
+  --healthy-border: rgba(52, 211, 153, 0.32);
+  --warning: #FBBF24;
+  --warning-bg: rgba(251, 191, 36, 0.12);
+  --warning-border: rgba(251, 191, 36, 0.3);
+  --critical: #F87171;
+  --critical-bg: rgba(248, 113, 113, 0.13);
+  --critical-border: rgba(248, 113, 113, 0.32);
+  --offline: #94A3B8;
+  --offline-bg: rgba(148, 163, 184, 0.13);
+  --offline-border: rgba(148, 163, 184, 0.28);
+
+  --chart-grid: #253247;
+  --chart-axis: #9FB0C4;
+  --chart-crosshair: #64748B;
+  --tooltip-bg: #020617;
+  --tooltip-text: #F1F5F9;
+  --tooltip-border: #334155;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.55);
+}
+
+html.theme-ready body,
+html.theme-ready .sidebar,
+html.theme-ready .topbar,
+html.theme-ready .card,
+html.theme-ready .btn,
+html.theme-ready .input,
+html.theme-ready .select-input,
+html.theme-ready .dropdown-menu,
+html.theme-ready .machine-picker-btn {
+  transition: background-color 180ms ease, border-color 180ms ease, color 150ms ease, box-shadow 180ms ease;
+}

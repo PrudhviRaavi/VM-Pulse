@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>VM Pulse 2.0 · Virtual Machine Resource Monitoring System</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("vmpulse_theme") || "system";
+        var dark = saved === "dark" || (saved === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.documentElement.dataset.themeMode = saved;
+      } catch (e) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/css/themes.css">
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/responsive.css">
+  <script src="/static/js/state.js" defer></script>
+  <script src="/static/js/charts.js" defer></script>
+  <script src="/static/js/overview.js" defer></script>
+  <script src="/static/js/machines.js" defer></script>
+  <script src="/static/js/analytics.js" defer></script>
+  <script src="/static/js/processes.js" defer></script>
+  <script src="/static/js/network.js" defer></script>
+  <script src="/static/js/alerts.js" defer></script>
+  <script src="/static/js/reports.js" defer></script>
+  <script src="/static/js/settings.js" defer></script>
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body data-interval="{{ interval }}" data-mode="{{ 'receiver' if receiver else 'local' }}" data-version="{{ app_version }}">
+{% macro icon(name) -%}
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{% if name == 'overview' %}<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>
+{% elif name == 'machines' %}<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/>
+{% elif name == 'analytics' %}<path d="M3 3v18h18"/><path d="M7 15l4-4 4 3 5-7"/>
+{% elif name == 'processes' %}<path d="M4 6h16M4 12h16M4 18h10"/>
+{% elif name == 'network' %}<path d="M7 17V7m0 0-3 3m3-3 3 3M17 7v10m0 0-3-3m3 3 3-3"/>
+{% elif name == 'alerts' %}<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>
+{% elif name == 'reports' %}<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>
+{% elif name == 'settings' %}<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>
+{% elif name == 'cpu' %}<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/>
+{% elif name == 'ram' %}<path d="M3 6h18v10H3zM5 16v3m4-3v3m6-3v3m4-3v3M7 10v2m5-2v2m5-2v2"/>
+{% elif name == 'disk' %}<path d="M2 14 5 5h14l3 9"/><rect x="2" y="13" width="20" height="7" rx="2"/><path d="M6 16.5h.1m3 0h.1"/>
+{% elif name == 'download' %}<path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/>
+{% elif name == 'menu' %}<path d="M4 6h16M4 12h16M4 18h16"/>
+{% elif name == 'collapse' %}<path d="M15 18l-6-6 6-6"/>
+{% elif name == 'sun' %}<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4"/>
+{% elif name == 'moon' %}<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
+{% elif name == 'expand' %}<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+{% elif name == 'pause' %}<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>
+{% elif name == 'sliders' %}<path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6"/>
+{% elif name == 'alert-triangle' %}<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4m0 4h.01"/>
+{% elif name == 'chevron' %}<path d="m6 9 6 6 6-6"/>
+{% elif name == 'arrow-down' %}<path d="M12 5v14m0 0-5-5m5 5 5-5"/>
+{% elif name == 'arrow-up' %}<path d="M12 19V5m0 0-5 5m5-5 5 5"/>
+{% endif %}</svg>
+{%- endmacro %}
+
+<div class="app-shell">
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+    <div class="sidebar-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">VM Pulse</span>
+          <span class="brand-sub">Resource Monitor</span>
+        </div>
+      </div>
+      <button class="icon-btn" id="desktop-collapse-btn" title="Collapse or expand sidebar" aria-label="Collapse or expand sidebar">{{ icon('collapse') }}</button>
+    </div>
+
+    <nav class="sidebar-nav">
+      {% set nav_items = [
+        ('overview', 'Overview'),
+        ('machines', 'Machines'),
+        ('analytics', 'Resource Analytics'),
+        ('processes', 'Processes'),
+        ('network', 'Network'),
+        ('alerts', 'Alerts'),
+        ('reports', 'Reports'),
+        ('settings', 'Settings'),
+      ] %}
+      {% for key, label in nav_items %}
+      <button class="nav-item {{ 'active' if key == 'overview' else '' }}" data-nav="{{ key }}" title="{{ label }}" aria-current="{{ 'page' if key == 'overview' else 'false' }}">
+        {{ icon(key) }}
+        <span class="nav-label">{{ label }}</span>
+        {% if key == 'alerts' %}<span class="nav-badge" id="sidebar-alert-badge" hidden>0</span>{% endif %}
+      </button>
+      {% endfor %}
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-meta">
+        <span class="mode-pill">{{ 'Multi-VM receiver' if receiver else 'Local monitor' }}</span>
+        <span>v{{ app_version }}</span>
+      </div>
+      <button class="theme-toggle-btn" id="sidebar-theme-btn" type="button" title="Cycle color theme (Auto / Light / Dark)" aria-label="Toggle color theme">
+        <span style="display:flex;align-items:center;gap:8px"><span id="sidebar-theme-icon" style="display:inline-flex">{{ icon('moon') }}</span><span class="theme-toggle-label" id="sidebar-theme-label">Theme</span></span>
+        <span class="theme-toggle-label" id="sidebar-theme-value">Auto</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn mobile-menu-btn" id="mobile-menu-btn" title="Open navigation" aria-label="Open navigation">{{ icon('menu') }}</button>
+        <h1 class="page-title" id="page-title">Overview</h1>
+      </div>
+      <div class="topbar-right">
+        <div class="custom-select-wrap" id="picker" hidden>
+          <button class="machine-picker-btn" id="machine-picker-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Select machine">
+            {{ icon('machines') }}
+            <span class="status-dot" id="machine-picker-dot" aria-hidden="true"></span>
+            <span class="machine-picker-name" id="machine-picker-name">—</span>
+            <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="dropdown-panel" id="machine-picker-menu" role="listbox" aria-label="Available machines" hidden>
+            <div class="dropdown-search-wrap" id="machine-picker-search-wrap" hidden>
+              <input class="dropdown-search" id="machine-picker-search" type="search" placeholder="Search machines…" aria-label="Search machines">
+            </div>
+            <div class="dropdown-list" id="machine-picker-list"></div>
+          </div>
+        </div>
+
+        <span id="connection" class="badge compact-live" role="status">Starting</span>
+        <span class="timestamp-chip" id="last-updated" title="Last sample timestamp">Waiting…</span>
+
+        <button class="alert-bell-btn" id="topbar-alerts-btn" type="button" title="0 active alerts" aria-label="Alerts (0 active)">
+          {{ icon('alerts') }}
+          <span class="alert-count-pill" id="topbar-alert-count" hidden>0</span>
+        </button>
+
+        <button class="icon-btn topbar-theme-btn" id="topbar-theme-btn" type="button" title="Toggle color theme" aria-label="Toggle color theme">
+          <span id="topbar-theme-icon" style="display:inline-flex">{{ icon('moon') }}</span>
+        </button>
+
+        <div class="dropdown" id="export-dropdown">
+          <button class="btn" id="export-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" title="Export telemetry reports">
+            {{ icon('download') }}<span class="btn-label-hide-sm">Export</span>
+            <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="dropdown-menu" id="export-menu" hidden>
+            <a class="dropdown-item" id="quick-export-csv" aria-disabled="true">{{ icon('download') }}<span>Export CSV (Live Window)</span></a>
+            <a class="dropdown-item" id="quick-export-pdf" aria-disabled="true">{{ icon('reports') }}<span>Download PDF Report</span></a>
+            <button class="dropdown-item" id="quick-open-reports" type="button">{{ icon('analytics') }}<span>Custom Report Builder…</span></button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="content-area">
+      <div id="message" class="banner" role="alert" hidden>
+        <div class="banner-left">
+          <span class="banner-icon" id="message-icon">{{ icon('alert-triangle') }}</span>
+          <span class="banner-title" id="message-title"></span>
+          <span class="banner-detail" id="message-text"></span>
+        </div>
+        <button class="btn btn-sm" id="message-action" type="button" hidden>View Alerts</button>
+      </div>
+
+      <section id="loading-skeleton" class="stack">
+        <div class="card"><div class="skeleton" style="width:45%;height:20px"></div></div>
+        <div class="grid-4">
+          <div class="card"><div class="skeleton" style="height:120px"></div></div>
+          <div class="card"><div class="skeleton" style="height:120px"></div></div>
+          <div class="card"><div class="skeleton" style="height:120px"></div></div>
+          <div class="card"><div class="skeleton" style="height:120px"></div></div>
+        </div>
+      </section>
+
+      <section id="empty" class="card empty-state" hidden>
+        {% if receiver %}
+        <h2>Waiting for a virtual machine</h2>
+        <p class="card-subtitle">Start the lightweight agent inside a guest and enter the receiver token printed in your host terminal.</p>
+        <code>python agent.py --server <span id="address"></span> --name Ubuntu-01</code>
+        {% else %}
+        <h2>Collecting the first sample…</h2>
+        <p class="card-subtitle">CPU utilization is measured over a {{ interval }}-second sampling interval.</p>
+        {% endif %}
+      </section>
+
+      <!-- PAGE 1: OVERVIEW -->
+      <section id="view-overview" class="stack" hidden>
+        <div class="card summary-strip" id="overview-summary">
+          <div class="summary-cell"><span class="summary-label">Machine</span><span class="summary-value" id="sum-name">—</span></div>
+          <div class="summary-cell"><span class="summary-label">Operating System</span><span class="summary-value" id="sum-os">—</span></div>
+          <div class="summary-cell"><span class="summary-label">Status</span><div id="sum-status"><span class="badge offline">—</span></div></div>
+          <div class="summary-cell"><span class="summary-label">Monitoring Mode</span><span class="summary-value" id="sum-mode">—</span></div>
+          <div class="summary-cell"><span class="summary-label">System Uptime</span><span class="summary-value" id="sum-uptime">—</span></div>
+          <div class="summary-cell"><span class="summary-label">Last Sample</span><span class="summary-value" id="sum-last">—</span></div>
+          <div class="summary-cell"><span class="summary-label">Sampling Interval</span><span class="summary-value" id="sum-interval">—</span></div>
+          <div class="summary-cell"><span class="summary-label">Overall Health</span><div id="sum-health"><span class="badge offline">—</span></div></div>
+        </div>
+
+        <div class="grid-4">
+          <article class="card metric-card cpu" id="card-cpu">
+            <div class="metric-top">
+              <span class="metric-icon">{{ icon('cpu') }}</span>
+              <h2 class="metric-title">CPU Utilization</h2>
+              <span class="badge" id="cpu-badge">Normal</span>
+            </div>
+            <div class="metric-main">
+              <strong class="metric-value" id="cpu-val">—</strong>
+              <svg class="spark" id="cpu-spark" viewBox="0 0 106 40" aria-hidden="true"></svg>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="cpu-bar"></div><span class="progress-threshold" id="cpu-limit-mark"></span></div>
+            <div class="metric-footer">
+              <div class="metric-footer-line"><span class="metric-footer-left" id="cpu-sub-top">—</span></div>
+              <div class="metric-footer-line"><span class="metric-footer-left" id="cpu-sub-bottom">—</span><span class="metric-footer-right" id="cpu-limit-text">Limit 80%</span></div>
+            </div>
+          </article>
+
+          <article class="card metric-card ram" id="card-ram">
+            <div class="metric-top">
+              <span class="metric-icon">{{ icon('ram') }}</span>
+              <h2 class="metric-title">Memory Usage</h2>
+              <span class="badge" id="ram-badge">Normal</span>
+            </div>
+            <div class="metric-main">
+              <strong class="metric-value" id="ram-val">—</strong>
+              <svg class="spark" id="ram-spark" viewBox="0 0 106 40" aria-hidden="true"></svg>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="ram-bar"></div><span class="progress-threshold" id="ram-limit-mark"></span></div>
+            <div class="metric-footer">
+              <div class="metric-footer-line"><span class="metric-footer-left" id="ram-sub-top">—</span></div>
+              <div class="metric-footer-line"><span class="metric-footer-left" id="ram-sub-bottom">—</span><span class="metric-footer-right" id="ram-limit-text">Limit 85%</span></div>
+            </div>
+          </article>
+
+          <article class="card metric-card disk" id="card-disk">
+            <div class="metric-top">
+              <span class="metric-icon">{{ icon('disk') }}</span>
+              <h2 class="metric-title">Disk Usage</h2>
+              <span class="badge" id="disk-badge">Normal</span>
+            </div>
+            <div class="metric-main">
+              <strong class="metric-value" id="disk-val">—</strong>
+              <svg class="spark" id="disk-spark" viewBox="0 0 106 40" aria-hidden="true"></svg>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="disk-bar"></div><span class="progress-threshold" id="disk-limit-mark"></span></div>
+            <div class="metric-footer">
+              <div class="metric-footer-line"><span class="metric-footer-left" id="disk-sub-top">—</span></div>
+              <div class="metric-footer-line"><span class="metric-footer-left" id="disk-sub-bottom">—</span><span class="metric-footer-right" id="disk-limit-text">Limit 90%</span></div>
+            </div>
+          </article>
+
+          <article class="card metric-card net" id="card-net">
+            <div class="metric-top">
+              <span class="metric-icon">{{ icon('network') }}</span>
+              <h2 class="metric-title">Network Activity</h2>
+              <span class="badge healthy" id="net-badge">Active</span>
+            </div>
+            <div class="metric-main">
+              <div class="net-speeds-stack">
+                <div class="net-speed-row">
+                  <svg class="net-arrow net-dir-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m0 0-5-5m5 5 5-5"/></svg>
+                  <span class="net-dir-lbl">Download</span>
+                  <span class="net-dir-down" id="net-down-val">—</span>
+                </div>
+                <div class="net-speed-row">
+                  <svg class="net-arrow net-dir-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>
+                  <span class="net-dir-lbl">Upload</span>
+                  <span class="net-dir-up" id="net-up-val">—</span>
+                </div>
+              </div>
+              <svg class="spark" id="net-spark" viewBox="0 0 106 40" aria-hidden="true"></svg>
+            </div>
+            <div class="net-footer-divider"></div>
+            <div class="metric-footer">
+              <div class="metric-footer-line"><span class="metric-footer-left">Received</span><span class="metric-footer-right" id="net-rx-total">—</span></div>
+              <div class="metric-footer-line"><span class="metric-footer-left">Sent</span><span class="metric-footer-right" id="net-tx-total">—</span></div>
+            </div>
+          </article>
+        </div>
+
+        <article class="card" id="history-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Live Resource History</h2>
+              <p class="card-subtitle" id="history-subtitle">CPU, memory and disk utilization over time.</p>
+            </div>
+            <div class="chart-toolbar">
+              <div class="segmented" id="overview-ranges" role="group" aria-label="Chart time range">
+                <button type="button" data-min="1" aria-pressed="true">1m</button>
+                <button type="button" data-min="5" aria-pressed="false">5m</button>
+                <button type="button" data-min="15" aria-pressed="false">15m</button>
+                <button type="button" data-min="30" aria-pressed="false">30m</button>
+                <button type="button" data-min="60" aria-pressed="false">1h</button>
+                <button type="button" data-min="360" aria-pressed="false">6h</button>
+                <button type="button" data-min="1440" aria-pressed="false">24h</button>
+              </div>
+              <button class="btn btn-sm btn-toggle" id="chart-thresholds-btn" type="button" aria-pressed="true" title="Show or hide threshold lines">
+                {{ icon('sliders') }}<span>Thresholds</span>
+              </button>
+              <button class="btn btn-sm" id="chart-pause-btn" type="button" title="Pause or resume chart updates">
+                <span id="chart-pause-icon" style="display:inline-flex">{{ icon('pause') }}</span><span id="chart-pause-label">Pause</span>
+              </button>
+              <button class="btn btn-sm" id="chart-fullscreen-btn" type="button" title="Toggle fullscreen chart" aria-label="Toggle fullscreen chart">
+                <span id="chart-fullscreen-icon" style="display:inline-flex">{{ icon('expand') }}</span>
+              </button>
+            </div>
+          </div>
+          <div class="legend-row" id="overview-legend">
+            <button type="button" class="legend-btn" data-key="cpu" aria-pressed="true"><span class="legend-dot" style="background:var(--cpu)"></span>CPU</button>
+            <button type="button" class="legend-btn" data-key="ram" aria-pressed="true"><span class="legend-dot" style="background:var(--ram)"></span>RAM</button>
+            <button type="button" class="legend-btn" data-key="disk" aria-pressed="true"><span class="legend-dot" style="background:var(--disk)"></span>Disk</button>
+          </div>
+          <div class="chart-box" id="overview-graph-wrap">
+            <svg class="chart-svg" id="overview-chart" role="img" aria-label="CPU, RAM, and Disk utilization over time"></svg>
+            <div class="chart-tooltip" id="overview-tip" hidden></div>
+          </div>
+        </article>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-header">
+              <div><h2 class="card-title">Top 5 Processes</h2><p class="card-subtitle">Sorted by CPU utilization</p></div>
+              <button class="btn btn-sm" data-goto="processes" type="button">View All</button>
+            </div>
+            <div id="ov-processes-body"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div><h2 class="card-title">Active Alerts</h2><p class="card-subtitle">Current threshold & connectivity incidents</p></div>
+              <button class="btn btn-sm" data-goto="alerts" type="button">Manage Alerts</button>
+            </div>
+            <div id="ov-alerts-body"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div><h2 class="card-title">Resource Recommendations</h2><p class="card-subtitle">Rule-based analysis of recent telemetry</p></div>
+            </div>
+            <div id="ov-recommendations-body" class="stack"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div><h2 class="card-title">Connected Machines & System Info</h2><p class="card-subtitle">Fleet summary and active machine specifications</p></div>
+              <button class="btn btn-sm" data-goto="machines" type="button">Machines</button>
+            </div>
+            <div id="ov-machines-sysinfo" class="stack"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- PAGE 2: MACHINES -->
+      <section id="view-machines" class="stack" hidden>
+        <div class="grid-4" id="machines-kpis"></div>
+        <article class="card">
+          <div class="card-header">
+            <div><h2 class="card-title">Monitored Machines</h2><p class="card-subtitle">Switch active machine or inspect telemetry</p></div>
+            <input class="input" id="machines-search" type="search" placeholder="Search machines…">
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Machine</th><th>Status</th><th>CPU</th><th>RAM</th><th>Disk</th><th>Net Down / Up</th><th>Alerts</th><th>Last Sample</th><th>Action</th></tr></thead>
+              <tbody id="machines-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div><h2 class="card-title">Machine Comparison</h2><p class="card-subtitle">Live side-by-side utilization across available machines</p></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Machine</th><th>Status</th><th>OS</th><th>CPU</th><th>RAM</th><th>Disk</th><th>Network</th><th>Active Alerts</th></tr></thead>
+              <tbody id="compare-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-header"><h2 class="card-title">System Information</h2><span class="card-subtitle" id="sysinfo-machine-label"></span></div>
+            <div id="sysinfo-specs" class="kv-grid"></div>
+          </article>
+          <article class="card">
+            <div class="card-header"><h2 class="card-title">Disk Partitions</h2><span class="card-subtitle">Mounted filesystems</span></div>
+            <div id="sysinfo-partitions"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- PAGE 3: RESOURCE ANALYTICS -->
+      <section id="view-analytics" class="stack" hidden>
+        <article class="card">
+          <div class="card-header">
+            <div><h2 class="card-title">Historical Resource Analytics</h2><p class="card-subtitle">Timestamp-weighted averages, peaks, and threshold breaches from SQLite</p></div>
+            <div class="controls-bar">
+              <div class="segmented" id="analytics-ranges" role="group">
+                <button type="button" data-amin="15" aria-pressed="false">15m</button>
+                <button type="button" data-amin="60" aria-pressed="true">1h</button>
+                <button type="button" data-amin="360" aria-pressed="false">6h</button>
+                <button type="button" data-amin="1440" aria-pressed="false">24h</button>
+                <button type="button" data-amin="10080" aria-pressed="false">7d</button>
+                <button type="button" data-amin="custom" aria-pressed="false">Custom</button>
+              </div>
+              <button class="btn btn-sm" id="analytics-refresh-btn" type="button">Refresh</button>
+            </div>
+          </div>
+          <div id="analytics-custom-row" class="controls-bar" style="margin-top:8px" hidden>
+            <label class="field-hint">From <input class="input" id="analytics-start" type="datetime-local"></label>
+            <label class="field-hint">To <input class="input" id="analytics-end" type="datetime-local"></label>
+            <button class="btn btn-sm btn-primary" id="analytics-apply-custom" type="button">Apply Range</button>
+          </div>
+        </article>
+        <div class="grid-4" id="analytics-kpis"></div>
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-header"><h2 class="card-title">CPU, RAM & Disk Trend</h2></div>
+            <div class="chart-box"><svg class="chart-svg compact" id="analytics-res-chart"></svg><div class="chart-tooltip" id="analytics-res-tip" hidden></div></div>
+          </article>
+          <article class="card">
+            <div class="card-header"><h2 class="card-title">Network Throughput Trend</h2></div>
+            <div class="chart-box"><svg class="chart-svg compact" id="analytics-net-chart"></svg><div class="chart-tooltip" id="analytics-net-tip" hidden></div></div>
+          </article>
+        </div>
+        <article class="card">
+          <div class="card-header"><h2 class="card-title">Resource Breach & Duration Breakdown</h2></div>
+          <div id="analytics-breakdown"></div>
+        </article>
+      </section>
+
+      <!-- PAGE 4: PROCESSES -->
+      <section id="view-processes" class="stack" hidden>
+        <div class="grid-2" id="processes-top-cards"></div>
+        <article class="card">
+          <div class="card-header">
+            <div><h2 class="card-title">Process Monitor (Read-Only)</h2><p class="card-subtitle" id="proc-convention">CPU % normalized 0–100% across logical CPUs · Refreshes every 5s</p></div>
+            <div class="controls-bar">
+              <input class="input" id="proc-search" type="search" placeholder="Filter by name or PID…">
+              <select class="select-input" id="proc-status">
+                <option value="all">All statuses</option>
+                <option value="running">Running</option>
+                <option value="sleeping">Sleeping</option>
+                <option value="idle">Idle</option>
+                <option value="stopped">Stopped</option>
+              </select>
+              <select class="select-input" id="proc-sort">
+                <option value="cpu_pct">Sort: CPU %</option>
+                <option value="mem_pct">Sort: Memory %</option>
+                <option value="mem_mb">Sort: Memory MB</option>
+                <option value="name">Sort: Name</option>
+                <option value="pid">Sort: PID</option>
+              </select>
+              <button class="btn btn-sm" id="proc-order-btn" type="button">Desc</button>
+              <button class="btn btn-sm" id="proc-refresh-btn" type="button">Refresh</button>
+            </div>
+          </div>
+          <div id="proc-container"></div>
+        </article>
+      </section>
+
+      <!-- PAGE 5: NETWORK -->
+      <section id="view-network" class="stack" hidden>
+        <article class="card">
+          <div class="card-header">
+            <div><h2 class="card-title">Real-Time Network Monitoring</h2><p class="card-subtitle">Transfer speeds computed via monotonic elapsed time · Period transfer separated from OS cumulative counters</p></div>
+            <div class="segmented" id="network-ranges" role="group">
+              <button type="button" data-nmin="1" aria-pressed="false">1m</button>
+              <button type="button" data-nmin="5" aria-pressed="false">5m</button>
+              <button type="button" data-nmin="15" aria-pressed="true">15m</button>
+              <button type="button" data-nmin="60" aria-pressed="false">1h</button>
+              <button type="button" data-nmin="360" aria-pressed="false">6h</button>
+              <button type="button" data-nmin="1440" aria-pressed="false">24h</button>
+            </div>
+          </div>
+        </article>
+        <div class="grid-4" id="network-kpis"></div>
+        <article class="card">
+          <div class="card-header">
+            <div><h2 class="card-title">Upload & Download Speed</h2><p class="card-subtitle">Auto-scaled transfer rate (B/s – GB/s)</p></div>
+            <div class="legend-row" style="margin:0">
+              <span class="legend-btn" style="cursor:default" aria-pressed="true"><span class="legend-dot" style="background:var(--net-down)"></span>Download</span>
+              <span class="legend-btn" style="cursor:default" aria-pressed="true"><span class="legend-dot" style="background:var(--net-up)"></span>Upload</span>
+            </div>
+          </div>
+          <div class="chart-box"><svg class="chart-svg" id="network-chart"></svg><div class="chart-tooltip" id="network-tip" hidden></div></div>
+        </article>
+        <article class="card">
+          <div class="card-header"><div><h2 class="card-title">Network Interfaces</h2><p class="card-subtitle">OS cumulative interface counters since boot</p></div></div>
+          <div id="network-interfaces-body"></div>
+        </article>
+      </section>
+
+      <!-- PAGE 6: ALERTS -->
+      <section id="view-alerts" class="stack" hidden>
+        <article class="card">
+          <div class="card-header">
+            <div><h2 class="card-title">Alert Management</h2><p class="card-subtitle" id="alerts-rule-summary">Incidents trigger on threshold crossing and resolve automatically when readings return below threshold.</p></div>
+            <div class="controls-bar">
+              <select class="select-input" id="alert-filter-machine"><option value="">All machines</option></select>
+              <select class="select-input" id="alert-filter-resource">
+                <option value="">All resources</option>
+                <option value="cpu">CPU</option>
+                <option value="ram">RAM</option>
+                <option value="disk">Disk</option>
+                <option value="connectivity">Connectivity</option>
+              </select>
+              <select class="select-input" id="alert-filter-severity">
+                <option value="">All severities</option>
+                <option value="warning">Warning</option>
+                <option value="critical">Critical</option>
+                <option value="offline">Offline</option>
+              </select>
+              <select class="select-input" id="alert-filter-status">
+                <option value="">Active & Resolved</option>
+                <option value="active">Active only</option>
+                <option value="resolved">Resolved only</option>
+              </select>
+            </div>
+          </div>
+          <div id="alerts-table-body"></div>
+        </article>
+      </section>
+
+      <!-- PAGE 7: REPORTS -->
+      <section id="view-reports" class="stack" hidden>
+        <article class="card">
+          <div class="card-header">
+            <div><h2 class="card-title">CSV & PDF Report Generator</h2><p class="card-subtitle">Export actual collected SQLite telemetry as CSV or A4 PDF report</p></div>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="rep-machine">Machine</label>
+              <select class="select-input" id="rep-machine"></select>
+            </div>
+            <div class="field">
+              <label for="rep-range">Time Range</label>
+              <select class="select-input" id="rep-range">
+                <option value="15">Last 15 minutes</option>
+                <option value="60" selected>Last 1 hour</option>
+                <option value="360">Last 6 hours</option>
+                <option value="1440">Last 24 hours</option>
+                <option value="10080">Last 7 days</option>
+                <option value="custom">Custom UTC/Local Range</option>
+              </select>
+            </div>
+            <div class="field" id="rep-start-wrap" hidden>
+              <label for="rep-start">Start Time</label>
+              <input class="input" id="rep-start" type="datetime-local">
+            </div>
+            <div class="field" id="rep-end-wrap" hidden>
+              <label for="rep-end">End Time</label>
+              <input class="input" id="rep-end" type="datetime-local">
+            </div>
+          </div>
+          <div class="controls-bar" style="margin-top:16px">
+            <button class="btn" id="rep-preview-btn" type="button">Preview Summary</button>
+            <a class="btn" id="rep-csv-btn" href="#">{{ icon('download') }}Download CSV</a>
+            <a class="btn btn-primary" id="rep-pdf-btn" href="#">{{ icon('reports') }}Download PDF Report</a>
+          </div>
+        </article>
+        <article class="card" id="rep-preview-card">
+          <div class="card-header"><h2 class="card-title">Report Telemetry Preview</h2></div>
+          <div id="rep-preview-body" class="card-subtitle">Select a machine and time range to preview telemetry statistics.</div>
+        </article>
+      </section>
+
+      <!-- PAGE 8: SETTINGS -->
+      <section id="view-settings" class="stack" hidden>
+        <form id="settings-form" class="stack">
+          <div class="grid-2">
+            <article class="card">
+              <div class="card-header"><h2 class="card-title">A. Appearance</h2></div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="set-theme">Color Theme</label>
+                  <select class="select-input" id="set-theme" name="theme">
+                    <option value="system">System Preference</option>
+                    <option value="light">Light Mode</option>
+                    <option value="dark">Dark Mode</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="set-sidebar-collapsed">Sidebar State</label>
+                  <select class="select-input" id="set-sidebar-collapsed">
+                    <option value="expanded">Expanded on Desktop</option>
+                    <option value="collapsed">Collapsed on Desktop</option>
+                  </select>
+                </div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header"><h2 class="card-title">B. Monitoring</h2></div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="set-interval" id="set-interval-label">Sampling / Refresh Interval (seconds)</label>
+                  <input class="input" id="set-interval" type="number" min="1" max="60" required>
+                  <span class="field-hint" id="set-interval-hint">1–60 seconds</span>
+                </div>
+                <div class="field">
+                  <label for="set-default-range">Default Graph Range</label>
+                  <select class="select-input" id="set-default-range">
+                    <option value="1">1 minute</option>
+                    <option value="5">5 minutes</option>
+                    <option value="15">15 minutes</option>
+                    <option value="30">30 minutes</option>
+                    <option value="60">1 hour</option>
+                    <option value="360">6 hours</option>
+                    <option value="1440">24 hours</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label><input type="checkbox" id="set-auto-refresh"> Enable automatic dashboard refresh</label>
+                </div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header"><h2 class="card-title">C. Alert Thresholds</h2></div>
+              <p class="card-subtitle" id="cli-override-note" style="margin-bottom:10px" hidden></p>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="set-cpu">CPU Threshold (%)</label>
+                  <input class="input" id="set-cpu" type="number" min="1" max="100" required>
+                </div>
+                <div class="field">
+                  <label for="set-ram">RAM Threshold (%)</label>
+                  <input class="input" id="set-ram" type="number" min="1" max="100" required>
+                </div>
+                <div class="field">
+                  <label for="set-disk">Disk Threshold (%)</label>
+                  <input class="input" id="set-disk" type="number" min="1" max="100" required>
+                </div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header"><h2 class="card-title">D. Data Management</h2></div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="set-retention">SQLite Data Retention (days)</label>
+                  <input class="input" id="set-retention" type="number" min="1" max="365" required>
+                  <span class="field-hint">Expired readings are automatically purged (1–365 days).</span>
+                </div>
+                <div class="field">
+                  <label>Database Storage</label>
+                  <div class="kv-val" id="set-db-stats">—</div>
+                  <div class="controls-bar" style="margin-top:6px">
+                    <button class="btn btn-sm" id="set-export-all-btn" type="button">Export Historical CSV</button>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-header"><h2 class="card-title">E. Application Information</h2></div>
+            <div class="kv-grid" id="set-app-info"></div>
+          </article>
+
+          <div class="controls-bar">
+            <button class="btn btn-primary" type="submit" id="set-save-btn">Save Changes</button>
+            <button class="btn" type="button" id="set-reset-btn">Reset to Defaults</button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>VM Pulse 2.0 · Virtual Machine Resource Monitoring System</span>
+      <span id="footer-mode-info">Local & Multi-VM Telemetry</span>
+    </footer>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container" aria-live="polite"></div>
+</body>
+</html>

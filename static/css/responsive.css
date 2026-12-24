@@ -1,0 +1,65 @@
+/* Responsive Breakpoints: 1920, 1536, 1366, 1280, 1024, 768, 390 */
+@media (max-width: 1440px) {
+  .summary-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: 10px;
+    padding: 12px 8px;
+  }
+  .summary-cell:nth-child(4n) { border-right: 0; }
+}
+
+@media (max-width: 1280px) {
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1024px) {
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .timestamp-chip { display: none; }
+}
+
+@media (max-width: 860px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    width: var(--sidebar-width) !important;
+  }
+
+  body.sidebar-open .sidebar { transform: translateX(0); }
+  body.sidebar-open .sidebar-backdrop { display: block; }
+  body.sidebar-collapsed .brand-text,
+  body.sidebar-collapsed .nav-label,
+  body.sidebar-collapsed .nav-badge,
+  body.sidebar-collapsed .sidebar-meta,
+  body.sidebar-collapsed .theme-toggle-label,
+  body.sidebar-collapsed .brand { display: flex; }
+  body.sidebar-collapsed .nav-item { justify-content: flex-start; padding: 9px 12px; }
+
+  #desktop-collapse-btn { display: none; }
+  .mobile-menu-btn { display: inline-flex; }
+  .topbar { padding: 0 14px; }
+  .content-area { padding: 16px 14px 24px; }
+}
+
+@media (max-width: 680px) {
+  .grid-4 { grid-template-columns: 1fr; }
+  .topbar { height: auto; min-height: 58px; padding: 8px 12px; flex-wrap: wrap; gap: 8px; }
+  .topbar-right { width: 100%; justify-content: space-between; gap: 6px; }
+  .machine-picker-btn { flex: 1; min-width: 120px; max-width: none; }
+  .dropdown-panel { left: 0; right: auto; min-width: 240px; width: min(300px, calc(100vw - 24px)); }
+  .dropdown-menu { right: 0; left: auto; }
+  .chart-svg { height: 210px; }
+  .btn-label-hide-sm { display: none; }
+  .banner { flex-wrap: wrap; }
+  .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary-cell { border-right: 1px solid var(--border); }
+  .summary-cell:nth-child(2n) { border-right: 0; }
+}
+
+@media (max-width: 375px) {
+  .summary-strip { grid-template-columns: 1fr; }
+  .summary-cell { border-right: 0; border-bottom: 1px solid var(--border); padding: 6px 10px; }
+  .summary-cell:last-child { border-bottom: 0; }
+}
