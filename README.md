@@ -6,7 +6,7 @@
 ![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla%20ES6-F7DF1E?logo=javascript&logoColor=black)
 ![HTML5](https://img.shields.io/badge/HTML5-Semantic-E34F26?logo=html5&logoColor=white)
 ![CSS3](https://img.shields.io/badge/CSS3-Design%20Tokens-1572B6?logo=css3&logoColor=white)
-![VirtualBox](https://img.shields.io/badge/Oracle%20VirtualBox-Host--Only%20Ready-183A61?logo=virtualbox&logoColor=white)
+![VirtualBox](https://img.shields.io/badge/Oracle%20VirtualBox-Ubuntu%20Guest%20Tested-183A61?logo=virtualbox&logoColor=white)
 
 **Version:** `2.0.0`
 
@@ -79,7 +79,7 @@ VM Pulse collects resource utilization metrics directly from the machine running
 
 Independent monitoring agents run inside virtual machines and transmit their readings to a centralized receiver using token-authenticated HTTP requests over a trusted private network.
 
-> **Deployment Note:** The architecture diagram above represents the intended Oracle VirtualBox deployment architecture. Local Windows monitoring and simulated local agent communication have been tested; real VirtualBox guest integration is currently pending verification.
+> **[Verified in VirtualBox](#virtualbox-lab-results)** · An Ubuntu Server guest sent live readings to a Windows 11 receiver over a host-only network. A second agent on Windows let us compare the host and guest on the same dashboard.
 
 ## Application Modules
 
@@ -193,21 +193,45 @@ Optional threshold override flags:
 
 ## Multi-VM Monitoring
 
-1. In Oracle VirtualBox (**File > Tools > Network**), create or select a Host-Only Network (for example `192.168.56.1/24`) with DHCP enabled.
-2. On each guest VM, keep **Adapter 1** on NAT (for initial package installation) and set **Adapter 2** to **Host-only Adapter** attached to the same host-only network.
-3. Start the receiver on the host bound to the host-only IPv4 address:
-   ```powershell
-   .\.venv\Scripts\python.exe app.py --listen 192.168.56.1
-   ```
-   Copy the **Receiver token** printed in the host terminal (or set `VM_PULSE_TOKEN`).
-4. Inside each guest VM, install `psutil` and start `agent.py`:
-   ```bash
-   python3 -m venv .venv
-   .venv/bin/python -m pip install "psutil>=6,<8"
-   .venv/bin/python agent.py --server http://192.168.56.1:5050 --name Ubuntu-01
-   ```
-   Pass `--enable-processes` on the agent if you want the receiver to display read-only guest processes.
-5. Open `http://192.168.56.1:5050` on the host browser.
+The example below uses one Windows host and one Ubuntu guest. Replace `192.168.56.1` throughout with the **Windows host-only adapter's IPv4 address**. Each agent needs a unique machine name.
+
+### 1. Configure VirtualBox
+
+In **File > Tools > Network**, create or select a host-only network with DHCP enabled. On the Ubuntu VM, set **Adapter 1** to **NAT** for package downloads and **Adapter 2** to **Host-only Adapter** for monitoring. Check the host-only address with `ipconfig` on Windows and the guest address with `ip -br -4 addr` on Ubuntu.
+
+### 2. Start the Windows receiver
+
+From the project directory in PowerShell, run the receiver and leave this terminal open.
+
+```powershell
+.\.venv\Scripts\python.exe app.py --listen 192.168.56.1
+```
+
+Use the receiver token printed at startup or the value you configured in `VM_PULSE_TOKEN`. Enter it privately at each agent's hidden prompt. Keep tokens out of commands, screenshots and commits.
+
+### 3. Start the Ubuntu agent
+
+Copy [agent.py](agent.py) to the guest using SCP or a shared folder. The guest needs only Python, virtual environment support and `psutil`. In the directory containing `agent.py`, run the first two commands once, then start the agent.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install "psutil>=6,<8"
+.venv/bin/python agent.py --server http://192.168.56.1:5050 --name Ubuntu-01 --enable-processes
+```
+
+### 4. Include the Windows host in the comparison
+
+Open a second PowerShell window in the project directory. The receiver collects incoming readings, so run a separate agent for the host's own metrics.
+
+```powershell
+.\.venv\Scripts\python.exe agent.py --server http://192.168.56.1:5050 --name Windows-01 --enable-processes
+```
+
+Process reporting is optional. Omit `--enable-processes` on either agent to keep its process list private.
+
+### 5. Check the dashboard
+
+Open `http://192.168.56.1:5050` on Windows and select **Machines**. Look for two machines online and advancing **Last Sample** times for both. A machine marked **High** is still reporting but has crossed a resource threshold.
 
 ## Database Architecture
 
@@ -237,13 +261,28 @@ Run the automated test suite (`test_monitor.py` and `tests/test_features.py`):
 .\.venv\Scripts\python.exe -m unittest discover -v
 ```
 
-Verified result: **20 / 20 tests passing** using temporary databases and mocked/local `psutil` counters without modifying `data/vm_pulse.db`.
+The VM Pulse 2.0 release passed **20 of 20 automated tests** using temporary databases and mocked or local `psutil` counters. The live lab checks below were performed separately.
+
+### VirtualBox lab results
+
+On 24 December 2026, a Windows 11 host ran the Flask receiver and the `Windows-01` agent. The `Ubuntu-01` agent ran inside Ubuntu Server 24.04.5 LTS with 2 virtual CPUs, 2 GiB of memory and a 15 GB virtual disk.
+
+| Check | Observed result |
+| --- | --- |
+| Live monitoring | The dashboard showed two machines online with separate CPU, memory, disk and network readings. |
+| Memory warning | Windows reached 85.8% RAM usage, above the 85% threshold. Ubuntu remained healthy at 17.6% RAM usage. |
+| Agent interruption | After the Ubuntu agent stopped, the receiver marked Ubuntu offline in about 10 seconds and showed its live metrics as unavailable. Windows kept reporting. |
+| Recovery | Restarting the agent with the same name restored `Ubuntu-01` and resolved the connectivity incident. The dashboard returned to two online machines. |
+| Reporting | The Ubuntu CSV contained 265 readings. A separate PDF export included 266 samples and the resolved incident. |
+
+To repeat the connectivity check, press **Ctrl+C** in the Ubuntu agent terminal only. Keep the VM, receiver and Windows agent running. Wait for **Offline**, then rerun the Ubuntu agent command and check **Machines** and **Alerts**.
 
 ## Technical Limitations
 
-- **Trusted Private Networks Only**: Flask's built-in server uses plain HTTP; bind `--listen` exclusively to an isolated VirtualBox host-only IPv4 address rather than public interfaces.
-- **Read-Only Telemetry**: Process termination, VM lifecycle actions, and automatic VM resource modifications are intentionally excluded.
-- **Pending Live VirtualBox Lab Verification**: Local Windows monitoring, simulated local agent communication, and isolated headless browser UI checks have been verified; multi-VM telemetry with real Oracle VirtualBox guest VMs remains to be verified in the lab environment.
+- **Network isolation.** The Flask receiver uses plain HTTP. Bind it only to a trusted, isolated host-only network.
+- **Read-only monitoring.** VM Pulse cannot terminate processes, control VM power or change resource allocations.
+- **Test coverage.** The lab covered one Windows host and one Ubuntu guest. Multiple simultaneous guest VMs remain untested.
+- **Report interpretation.** PDF charts can connect points across missing readings. Use CSV timestamps and connectivity incidents to identify gaps. Independently generated exports can contain different sample counts while monitoring continues.
 
 ## Author
 
