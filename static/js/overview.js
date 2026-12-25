@@ -86,7 +86,7 @@ window.VMPulse = window.VMPulse || {};
     if (!m) return;
     try {
       const minutes = VP.state.chartMinutes;
-      const data = await VP.apiGet(`/api/history?name=${encodeURIComponent(m.name)}&minutes=${minutes}&max_points=300`);
+      const data = await VP.apiGet(`/api/history?name=${encodeURIComponent(m.name)}&minutes=${minutes}&max_points=420`);
       if (VP.currentMachine()?.name === m.name && VP.state.chartMinutes === minutes) {
         VP.state.historyCache = { ...data, minutes };
       }
@@ -107,11 +107,14 @@ window.VMPulse = window.VMPulse || {};
 
     if (mins <= 15) {
       pts = m.history.filter(p => p[0] >= startTs);
-    } else if (VP.state.historyCache && VP.state.historyCache.machine === m.name) {
-      pts = VP.state.historyCache.points.map(r => [r.ts, r.cpu, r.ram, r.disk, r.gap_before]);
+    } else if (VP.state.historyCache && VP.state.historyCache.machine === m.name && VP.state.historyCache.minutes === mins) {
+      pts = VP.state.historyCache.points;
     } else {
-      pts = m.history;
+      pts = m.history.filter(p => p[0] >= startTs);
     }
+
+    const stats = VP.computeSeriesStats(pts, VP.state.enabledSeries, m.last, m.online);
+    VP.renderChartStatsBar("overview-chart-stats", stats, m.online, mins * 60);
 
     VP.renderPercentChart({
       svgId: "overview-chart",
@@ -121,7 +124,10 @@ window.VMPulse = window.VMPulse || {};
       endTs,
       enabledKeys: VP.state.enabledSeries,
       limits: snap.limits,
+      criticalLimits: snap.critical_limits || null,
       showThresholds: VP.state.showThresholds,
+      showPeaks: true,
+      online: m.online,
       staleSec: snap.stale,
       pointerX,
     });

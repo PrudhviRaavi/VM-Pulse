@@ -51,6 +51,9 @@
   .dropdown-panel { left: 0; right: auto; min-width: 240px; width: min(300px, calc(100vw - 24px)); }
   .dropdown-menu { right: 0; left: auto; }
   .chart-svg { height: 210px; }
+  .chart-stats-bar { grid-template-columns: 1fr; }
+  .chart-stat-pill { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .chart-stat-vals { justify-content: flex-start; }
   .btn-label-hide-sm { display: none; }
   .banner { flex-wrap: wrap; }
   .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }

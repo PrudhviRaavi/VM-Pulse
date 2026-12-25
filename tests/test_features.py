@@ -356,6 +356,63 @@ class FeatureTests(unittest.TestCase):
         d = collect_details(include_processes=False)
         self.assertNotIn("processes", d)
 
+    def test_downsampled_history_preserves_spikes_and_peak_timestamps(self):
+        # Record 50 samples spanning 100s with sharp spikes in CPU, RAM, and Disk
+        t0 = 1_700_000_000.0
+        for i in range(50):
+            ts = t0 + i * 2.0
+            cpu = 96.5 if i == 17 else (12.0 if i == 3 else 25.0)
+            ram = 91.2 if i == 34 else (40.0 if i == 1 else 55.0)
+            disk = 93.4 if i == 42 else 60.0
+            with patch("app.time.time", return_value=ts):
+                self.assertEqual(
+                    self.post_reading("SpikeVM", cpu=cpu, ram=ram, disk=disk).status_code,
+                    201,
+                )
+
+        # Request downsampled buckets (max_points=20 forces bucketing over 50 rows)
+        with patch("app.time.time", return_value=t0 + 100.0):
+            hist = self.client.get(
+                f"/api/history?name=SpikeVM&start={t0 - 1}&end={t0 + 105}&max_points=20"
+            ).get_json()
+        pts = hist["points"]
+        self.assertGreater(len(pts), 0)
+        self.assertLessEqual(len(pts), 22)
+
+        max_cpu_bucket = max(pts, key=lambda p: p["cpu_max"])
+        self.assertEqual(max_cpu_bucket["cpu_max"], 96.5)
+        self.assertAlmostEqual(max_cpu_bucket["cpu_peak_ts"], t0 + 17 * 2.0, places=2)
+        self.assertEqual(min(p["cpu_min"] for p in pts), 12.0)
+
+        max_ram_bucket = max(pts, key=lambda p: p["ram_max"])
+        self.assertEqual(max_ram_bucket["ram_max"], 91.2)
+        self.assertAlmostEqual(max_ram_bucket["ram_peak_ts"], t0 + 34 * 2.0, places=2)
+        self.assertEqual(min(p["ram_min"] for p in pts), 40.0)
+
+        max_disk_bucket = max(pts, key=lambda p: p["disk_max"])
+        self.assertEqual(max_disk_bucket["disk_max"], 93.4)
+        self.assertAlmostEqual(max_disk_bucket["disk_peak_ts"], t0 + 42 * 2.0, places=2)
+
+    def test_critical_limits_exposed_on_status_history_and_analytics(self):
+        self.post_reading("ThreshVM", cpu=45.0, ram=50.0, disk=60.0)
+        # Update thresholds via CSRF-protected settings API
+        res = self.client.post(
+            "/api/settings",
+            json={"cpu_threshold": 75, "ram_threshold": 90, "disk_threshold": 95},
+            headers={"X-VM-Pulse-CSRF": self.csrf},
+        )
+        self.assertEqual(res.status_code, 200)
+
+        status = self.client.get("/api/status").get_json()
+        self.assertEqual(status["limits"], {"cpu": 75, "ram": 90, "disk": 95})
+        self.assertEqual(status["critical_limits"], {"cpu": 85.0, "ram": 95.0, "disk": 99.0})
+
+        hist = self.client.get("/api/history?name=ThreshVM&minutes=15").get_json()
+        self.assertEqual(hist["critical_limits"], {"cpu": 85.0, "ram": 95.0, "disk": 99.0})
+
+        analytics = self.client.get("/api/analytics?name=ThreshVM&minutes=60").get_json()
+        self.assertEqual(analytics["critical_limits"], {"cpu": 85.0, "ram": 95.0, "disk": 99.0})
+
 
 if __name__ == "__main__":
     unittest.main()

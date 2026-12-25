@@ -314,6 +314,7 @@
             <button type="button" class="legend-btn" data-key="ram" aria-pressed="true"><span class="legend-dot" style="background:var(--ram)"></span>RAM</button>
             <button type="button" class="legend-btn" data-key="disk" aria-pressed="true"><span class="legend-dot" style="background:var(--disk)"></span>Disk</button>
           </div>
+          <div class="chart-stats-bar" id="overview-chart-stats" aria-live="polite"></div>
           <div class="chart-box" id="overview-graph-wrap">
             <svg class="chart-svg" id="overview-chart" role="img" aria-label="CPU, RAM, and Disk utilization over time"></svg>
             <div class="chart-tooltip" id="overview-tip" hidden></div>
@@ -421,6 +422,7 @@
         <div class="grid-2">
           <article class="card">
             <div class="card-header"><h2 class="card-title">CPU, RAM & Disk Trend</h2></div>
+            <div class="chart-stats-bar" id="analytics-res-stats"></div>
             <div class="chart-box"><svg class="chart-svg compact" id="analytics-res-chart"></svg><div class="chart-tooltip" id="analytics-res-tip" hidden></div></div>
           </article>
           <article class="card">

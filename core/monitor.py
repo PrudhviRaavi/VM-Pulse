@@ -6,7 +6,7 @@ import threading
 import time
 from typing import Any, Callable
 
-from core.alerts import AlertManager
+from core.alerts import AlertManager, critical_cutoff
 from core.analytics import compute_analytics
 from core.database import Database, STALE
 from core.network import NetworkTracker, summarize_period_network
@@ -280,6 +280,7 @@ class CoreMonitor:
             "now": now,
             "machines": machines,
             "limits": limits,
+            "critical_limits": {k: critical_cutoff(v) for k, v in limits.items()},
             "stale": STALE,
             "active_alert_count": self.alerts.get_active_count(online_map),
             "mode": "local" if self.local_mode else "receiver",
@@ -306,11 +307,13 @@ class CoreMonitor:
             mins = int(minutes) if minutes is not None else 15
             start = end - mins * 60
         rows = self.db.get_readings(name, start, end, max_points=max_points)
+        limits = self.limits
         return {
             "machine": name,
             "start_ts": start,
             "end_ts": end,
-            "limits": self.limits,
+            "limits": limits,
+            "critical_limits": {k: critical_cutoff(v) for k, v in limits.items()},
             "points": rows,
         }
 
@@ -495,11 +498,13 @@ class CoreMonitor:
         interval = int(self.settings.get_all()["sampling_interval"])
         stats = compute_analytics(rows, self.limits, stale_sec=STALE, expected_interval=interval)
         downsampled = self.db.get_readings(name, start, end, max_points=240)
+        limits = self.limits
         return {
             "machine": name,
             "start_ts": start,
             "end_ts": end,
-            "limits": self.limits,
+            "limits": limits,
+            "critical_limits": {k: critical_cutoff(v) for k, v in limits.items()},
             "stats": stats,
             "series": downsampled,
         }

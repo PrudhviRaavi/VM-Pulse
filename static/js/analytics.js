@@ -77,17 +77,29 @@ window.VMPulse = window.VMPulse || {};
     if (!lastData || !lastData.series || !lastData.series.length) {
       VP.$("analytics-res-chart").innerHTML = "";
       VP.$("analytics-net-chart").innerHTML = "";
+      VP.renderChartStatsBar("analytics-res-stats", [], true, 60);
       return;
     }
-    const pts = lastData.series.map(r => [r.ts, r.cpu, r.ram, r.disk, r.gap_before]);
+    const enabled = new Set(["cpu", "ram", "disk"]);
+    const m = VP.currentMachine();
+    const isOnline = Boolean(m && m.name === lastData.machine && m.online);
+    const curLast = m && m.name === lastData.machine ? m.last : null;
+    const span = Math.max(1, lastData.end_ts - lastData.start_ts);
+    const stats = VP.computeSeriesStats(lastData.series, enabled, curLast, isOnline);
+    VP.renderChartStatsBar("analytics-res-stats", stats, isOnline, span);
+
     VP.renderPercentChart({
       svgId: "analytics-res-chart",
       tipId: "analytics-res-tip",
-      points: pts,
+      points: lastData.series,
       startTs: lastData.start_ts,
       endTs: lastData.end_ts,
-      enabledKeys: new Set(["cpu", "ram", "disk"]),
+      enabledKeys: enabled,
       limits: lastData.limits,
+      criticalLimits: lastData.critical_limits || null,
+      showThresholds: VP.state.showThresholds,
+      showPeaks: true,
+      online: isOnline,
       staleSec: 10,
       pointerX: resPointerX,
     });
