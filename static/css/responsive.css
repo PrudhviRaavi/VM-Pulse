@@ -13,7 +13,7 @@
 }
 
 @media (max-width: 1024px) {
-  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .grid-2, .grid-3 { grid-template-columns: minmax(0, 1fr); }
   .timestamp-chip { display: none; }
 }
 
@@ -44,7 +44,7 @@
 }
 
 @media (max-width: 680px) {
-  .grid-4 { grid-template-columns: 1fr; }
+  .grid-4 { grid-template-columns: minmax(0, 1fr); }
   .topbar { height: auto; min-height: 58px; padding: 8px 12px; flex-wrap: wrap; gap: 8px; }
   .topbar-right { width: 100%; justify-content: space-between; gap: 6px; }
   .machine-picker-btn { flex: 1; min-width: 120px; max-width: none; }
@@ -59,7 +59,7 @@
 }
 
 @media (max-width: 375px) {
-  .summary-strip { grid-template-columns: 1fr; }
+  .summary-strip { grid-template-columns: minmax(0, 1fr); }
   .summary-cell { border-right: 0; border-bottom: 1px solid var(--border); padding: 6px 10px; }
   .summary-cell:last-child { border-bottom: 0; }
 }

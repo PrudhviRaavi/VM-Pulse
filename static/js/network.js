@@ -51,7 +51,7 @@ window.VMPulse = window.VMPulse || {};
     VP.renderNetworkChart({
       svgId: "network-chart",
       tipId: "network-tip",
-      points: lastData.history,
+      points: lastData.history.map((p, i) => [...p, lastData.gap_before?.[i]]),
       startTs,
       endTs,
       pointerX,

@@ -13,6 +13,7 @@ from typing import Any
 logger = logging.getLogger("vm_pulse.database")
 
 SCHEMA_VERSION = 1
+STALE = 10
 DEFAULT_DB_PATH = os.path.join("data", "vm_pulse.db")
 
 
@@ -329,10 +330,25 @@ class Database:
 
                 span = max(1.0, (count_row["max_ts"] - count_row["min_ts"]))
                 bucket_sec = max(1.0, span / max_points)
-                # Aggregate each time bucket preserving both averages and peaks (MAX).
+                # Split before averaging. A long bucket can contain an entire outage.
                 rows = self._conn.execute(
                     """
+                    WITH ordered AS (
+                        SELECT ts, id, cpu, ram, disk, net_down_bps, net_up_bps,
+                               ram_used, ram_total, disk_used, disk_total, alert_state,
+                               LAG(ts) OVER w AS prev_ts,
+                               LAG(net_down_bps IS NULL OR net_up_bps IS NULL) OVER w AS prev_missing
+                        FROM readings
+                        WHERE machine_name = ? AND ts >= ? AND ts <= ?
+                        WINDOW w AS (ORDER BY ts, id)
+                    ), segments AS (
+                        SELECT *, SUM(CASE WHEN ts - prev_ts >= ?
+                            OR prev_missing != (net_down_bps IS NULL OR net_up_bps IS NULL)
+                            THEN 1 ELSE 0 END) OVER (ORDER BY ts, id) AS segment
+                        FROM ordered
+                    )
                     SELECT
+                        MIN(ts) AS first_ts, MAX(ts) AS last_ts,
                         AVG(ts) AS ts,
                         ROUND(AVG(cpu), 2) AS cpu,
                         ROUND(AVG(ram), 2) AS ram,
@@ -350,14 +366,19 @@ class Database:
                         MAX(disk_used) AS disk_used,
                         MAX(disk_total) AS disk_total,
                         GROUP_CONCAT(DISTINCT NULLIF(alert_state, '')) AS alert_state
-                    FROM readings
-                    WHERE machine_name = ? AND ts >= ? AND ts <= ?
-                    GROUP BY CAST((ts - ?) / ? AS INTEGER)
-                    ORDER BY ts ASC
+                    FROM segments
+                    GROUP BY segment, CAST((ts - ?) / ? AS INTEGER)
+                    ORDER BY first_ts
                     """,
-                    (machine_name, start_ts, end_ts, count_row["min_ts"], bucket_sec),
+                    (machine_name, start_ts, end_ts, STALE, count_row["min_ts"], bucket_sec),
                 ).fetchall()
-                return [dict(r) for r in rows]
+                result = [dict(r) for r in rows]
+                previous = None
+                for row in result:
+                    first = row.pop("first_ts")
+                    row["gap_before"] = previous is not None and first - previous >= STALE
+                    previous = row.pop("last_ts")
+                return result
             except sqlite3.Error as exc:
                 logger.warning("Database readings query failed: %s", exc)
                 return []

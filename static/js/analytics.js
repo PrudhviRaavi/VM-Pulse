@@ -79,7 +79,7 @@ window.VMPulse = window.VMPulse || {};
       VP.$("analytics-net-chart").innerHTML = "";
       return;
     }
-    const pts = lastData.series.map(r => [r.ts, r.cpu, r.ram, r.disk]);
+    const pts = lastData.series.map(r => [r.ts, r.cpu, r.ram, r.disk, r.gap_before]);
     VP.renderPercentChart({
       svgId: "analytics-res-chart",
       tipId: "analytics-res-tip",
@@ -88,12 +88,10 @@ window.VMPulse = window.VMPulse || {};
       endTs: lastData.end_ts,
       enabledKeys: new Set(["cpu", "ram", "disk"]),
       limits: lastData.limits,
-      staleSec: 12,
+      staleSec: 10,
       pointerX: resPointerX,
     });
-    const netPts = lastData.series
-      .filter(r => r.net_down_bps !== null && r.net_up_bps !== null)
-      .map(r => [r.ts, r.net_down_bps, r.net_up_bps]);
+    const netPts = lastData.series.map(r => [r.ts, r.net_down_bps, r.net_up_bps, r.gap_before]);
     VP.renderNetworkChart({
       svgId: "analytics-net-chart",
       tipId: "analytics-net-tip",

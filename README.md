@@ -114,6 +114,8 @@ Independent monitoring agents run inside virtual machines and transmit their rea
 VM-Pulse/
 ├── app.py
 ├── agent.py
+├── launch.py
+├── Start VM Pulse.cmd
 ├── requirements.txt
 ├── README.md
 ├── .gitignore
@@ -150,8 +152,19 @@ VM-Pulse/
 │       └── state.js
 └── tests/
     ├── __init__.py
-    └── test_features.py
+    ├── test_features.py
+    └── test_lab.py
 ```
+
+## Quick start on Windows
+
+Extract the project to a writable folder. Double-click **Start VM Pulse.cmd**. On first use it creates a local virtual environment and installs dependencies if needed. This requires Python 3.10 or newer with the Windows `py` launcher and internet access for package installation.
+
+- Choose **1** for Windows monitoring on localhost. The dashboard opens in the default browser.
+- Choose **2** to run the receiver and Windows agent together. Enter the IPv4 address of the VirtualBox host-only adapter, then choose whether to share the Windows process list. Verify the adapter in `ipconfig` first. Other private interfaces can also appear in the list.
+- For the Ubuntu guest, [start the Ubuntu agent](#3-start-the-ubuntu-agent) in the VM or an SSH session. Use the receiver token shown in the Windows window. The launcher leaves the VM and guest agent under your control.
+
+Keep the launcher window open while monitoring. Press **Ctrl+C** in the Ubuntu agent terminal and then the Windows launcher to stop both sides. The manual commands below also remain available.
 
 ## Installation and Setup
 
@@ -255,13 +268,13 @@ Active alerts deduplicate consecutive high readings into a single incident, reso
 
 ## Testing
 
-Run the automated test suite (`test_monitor.py` and `tests/test_features.py`):
+Run the automated test suite (`test_monitor.py`, `tests/test_features.py` and `tests/test_lab.py`):
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -v
 ```
 
-The VM Pulse 2.0 release passed **20 of 20 automated tests** using temporary databases and mocked or local `psutil` counters. The live lab checks below were performed separately.
+The suite includes the 20 original tests and 8 regression tests for chart gaps, network totals and launcher choices. Run it separately from the live VirtualBox checks below.
 
 ### VirtualBox lab results
 
@@ -282,7 +295,7 @@ To repeat the connectivity check, press **Ctrl+C** in the Ubuntu agent terminal 
 - **Network isolation.** The Flask receiver uses plain HTTP. Bind it only to a trusted, isolated host-only network.
 - **Read-only monitoring.** VM Pulse cannot terminate processes, control VM power or change resource allocations.
 - **Test coverage.** The lab covered one Windows host and one Ubuntu guest. Multiple simultaneous guest VMs remain untested.
-- **Report interpretation.** PDF charts can connect points across missing readings. Use CSV timestamps and connectivity incidents to identify gaps. Independently generated exports can contain different sample counts while monitoring continues.
+- **Report interpretation.** The dashboard and PDF break lines when consecutive readings are at least 10 seconds apart. A gap alone cannot distinguish a stopped agent from an intentionally slow sampling interval. Check the timestamps and connectivity incidents. Independently generated exports can contain different sample counts while monitoring continues.
 
 ## Author
 

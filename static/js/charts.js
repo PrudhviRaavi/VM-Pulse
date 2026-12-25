@@ -14,8 +14,11 @@ window.VMPulse = window.VMPulse || {};
         prev = null;
         continue;
       }
-      const gap = !prev || (p[0] - prev[0]) >= staleSec;
+      // Bucket spacing can exceed STALE even when all raw samples were contiguous.
+      const gap = !prev || (p[2] ?? (p[0] - prev[0] >= staleSec));
       d += (gap ? "M" : "L") + xFn(p[0]).toFixed(1) + " " + yFn(p[1]).toFixed(1);
+      // Round caps make an isolated sample visible without extending it in time.
+      if (gap) d += "l0 0";
       prev = p;
     }
     return d;
@@ -42,7 +45,7 @@ window.VMPulse = window.VMPulse || {};
     const xFn = t => pad + ((t - tStart) / span) * (w - pad * 2);
     const yFn = v => h - pad - (Math.min(maxVal, Math.max(0, v)) / (maxVal || 1)) * (h - pad * 2);
     const color = cssVar(colorVar) || "#0D9488";
-    const path = buildPath(points, xFn, yFn, 15);
+    const path = buildPath(points, xFn, yFn, 10);
     if (!path) { svgEl.innerHTML = ""; return; }
     const last = points[points.length - 1];
     svgEl.innerHTML =
@@ -65,8 +68,8 @@ window.VMPulse = window.VMPulse || {};
     const yFn = v => h - pad - (Math.max(0, v) / maxRate) * (h - pad * 2);
     const downColor = cssVar("--net-down");
     const upColor = cssVar("--net-up");
-    const pDown = buildPath(netPoints.map(p => [p[0], p[1]]), xFn, yFn, 15);
-    const pUp = buildPath(netPoints.map(p => [p[0], p[2]]), xFn, yFn, 15);
+    const pDown = buildPath(netPoints.map(p => [p[0], p[1]]), xFn, yFn, 10);
+    const pUp = buildPath(netPoints.map(p => [p[0], p[2]]), xFn, yFn, 10);
     svgEl.innerHTML =
       `<path d="${pDown}" fill="none" stroke="${downColor}" stroke-width="1.8" stroke-linecap="round"/>` +
       `<path d="${pUp}" fill="none" stroke="${upColor}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="3 2"/>`;
@@ -131,11 +134,10 @@ window.VMPulse = window.VMPulse || {};
       }
     }
 
-    const effectiveGap = Math.max(staleSec, (span / 240) * 3);
     for (const s of seriesDefs) {
       if (!enabledKeys.has(s.key)) continue;
-      const pts = points.map(p => [p[0], p[s.idx]]);
-      const d = buildPath(pts, x, y, effectiveGap);
+      const pts = points.map(p => [p[0], p[s.idx], p[4]]);
+      const d = buildPath(pts, x, y, staleSec);
       if (d) {
         markup += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
         const last = pts[pts.length - 1];
@@ -209,11 +211,10 @@ window.VMPulse = window.VMPulse || {};
       markup += `<text x="${x(t).toFixed(1)}" y="${height - 6}" text-anchor="${anchor}" font-size="11" fill="${axisColor}">${VP.formatClock(t)}</text>`;
     }
 
-    const gap = Math.max(12, (span / 240) * 3);
-    const dDown = buildPath(points.map(p => [p[0], p[1]]), x, y, gap);
-    const dUp = buildPath(points.map(p => [p[0], p[2]]), x, y, gap);
-    if (dDown) markup += `<path d="${dDown}" fill="none" stroke="${downColor}" stroke-width="2.2" stroke-linejoin="round"/>`;
-    if (dUp) markup += `<path d="${dUp}" fill="none" stroke="${upColor}" stroke-width="2" stroke-linejoin="round"/>`;
+    const dDown = buildPath(points.map(p => [p[0], p[1], p[3]]), x, y, 10);
+    const dUp = buildPath(points.map(p => [p[0], p[2], p[3]]), x, y, 10);
+    if (dDown) markup += `<path stroke-linecap="round" d="${dDown}" fill="none" stroke="${downColor}" stroke-width="2.2" stroke-linejoin="round"/>`;
+    if (dUp) markup += `<path stroke-linecap="round" d="${dUp}" fill="none" stroke="${upColor}" stroke-width="2" stroke-linejoin="round"/>`;
 
     if (tip) tip.hidden = true;
     if (pointerX !== null && points.length) {
@@ -222,8 +223,8 @@ window.VMPulse = window.VMPulse || {};
         const cxNum = x(closest[0]);
         const cx = cxNum.toFixed(1);
         markup += `<line x1="${cx}" x2="${cx}" y1="${top}" y2="${bottom}" stroke="${crossColor}" stroke-width="1" stroke-dasharray="2 2"/>`;
-        markup += `<circle cx="${cx}" cy="${y(closest[1]).toFixed(1)}" r="4.2" fill="${downColor}" stroke="${cardBg}" stroke-width="1.6"/>`;
-        markup += `<circle cx="${cx}" cy="${y(closest[2]).toFixed(1)}" r="4.2" fill="${upColor}" stroke="${cardBg}" stroke-width="1.6"/>`;
+        if (closest[1] != null) markup += `<circle cx="${cx}" cy="${y(closest[1]).toFixed(1)}" r="4.2" fill="${downColor}" stroke="${cardBg}" stroke-width="1.6"/>`;
+        if (closest[2] != null) markup += `<circle cx="${cx}" cy="${y(closest[2]).toFixed(1)}" r="4.2" fill="${upColor}" stroke="${cardBg}" stroke-width="1.6"/>`;
         if (tip) {
           tip.hidden = false;
           tip.innerHTML =
