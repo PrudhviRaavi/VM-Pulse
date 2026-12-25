@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from core.alerts import AlertManager
 from core.analytics import compute_analytics
-from core.database import Database
+from core.database import Database, STALE
 from core.network import NetworkTracker, summarize_period_network
 from core.recommendations import generate_recommendations
 from core.reports import build_csv, build_pdf_report
@@ -23,7 +23,6 @@ from core.system_info import (
 
 APP_VERSION = "2.0.0"
 DEFAULTS = {"cpu": 80, "ram": 85, "disk": 90}
-STALE = 10
 WINDOW = 15 * 60
 MAX_MACHINES = 32
 DEFAULT_INTERVAL = 2
@@ -448,7 +447,8 @@ class CoreMonitor:
         now = self._time()
         start = now - max(1, minutes) * 60
         rows = self.db.get_readings(name, start, now, max_points=320)
-        summary = summarize_period_network(rows)
+        # Averages and cumulative byte deltas require the original counters.
+        summary = summarize_period_network(self.db.get_analytics_rows(name, start, now))
 
         with self.lock:
             records = self.history.get(name)
@@ -457,11 +457,16 @@ class CoreMonitor:
             details = dict(self.agent_details.get(name, {}))
 
         interfaces = collect_network_interfaces() if self.local_mode else details.get("interfaces")
-        history_pts = [
-            [r["ts"], r["net_down_bps"], r["net_up_bps"]]
-            for r in rows
-            if r.get("net_down_bps") is not None and r.get("net_up_bps") is not None
-        ]
+        history_pts = []
+        network_breaks = []
+        missing = False
+        for row in rows:
+            if row.get("net_down_bps") is None or row.get("net_up_bps") is None:
+                missing = True
+                continue
+            history_pts.append([row["ts"], row["net_down_bps"], row["net_up_bps"]])
+            network_breaks.append(True if missing else row.get("gap_before"))
+            missing = False
         return {
             "machine": name,
             "online": online,
@@ -473,6 +478,7 @@ class CoreMonitor:
             "err_out": last.get("net_err_out") if last else None,
             "interfaces": interfaces,
             "history": history_pts,
+            "gap_before": network_breaks,
         }
 
     def get_analytics(

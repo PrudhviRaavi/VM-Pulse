@@ -5,15 +5,16 @@ import csv
 import io
 from datetime import datetime, timezone
 from typing import Any
+from xml.sax.saxutils import escape
 
-from reportlab.graphics.charts.lineplots import LinePlot
-from reportlab.graphics.shapes import Drawing, Line, Rect, String
+from reportlab.graphics.shapes import Circle, Drawing, Line, PolyLine, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from core.database import STALE
 from core.network import format_bytes, format_speed
 
 
@@ -70,139 +71,82 @@ def build_csv(machine_name: str, readings: list[dict[str, Any]], limits: dict[st
     return buf.getvalue()
 
 
-def _build_metric_chart(
-    title: str,
-    series_data: list[tuple[float, float]],
-    stroke_color: colors.Color,
-    y_max: float = 100.0,
-    y_suffix: str = "%",
-    threshold: float | None = None,
-    width: float = 235,
-    height: float = 105,
-) -> Drawing:
-    """Create a compact, clean ReportLab vector line chart without label overlap."""
-    d = Drawing(width, height)
-    d.add(Rect(0, 0, width, height, fillColor=colors.HexColor("#F8FAFC"), strokeColor=colors.HexColor("#E2E8F0"), strokeWidth=0.6, rx=4, ry=4))
-    d.add(String(10, height - 14, title, fontName="Helvetica-Bold", fontSize=8.5, fillColor=colors.HexColor("#0F172A")))
+def _chart_runs(readings, key):
+    """Break at missing values or a real gap, even inside a downsampled chart."""
+    run = []
+    for row in readings:
+        t = float(row["ts"] if "ts" in row else row["t"])
+        value = row.get(key)
+        if run and (value is None or row.get("gap_before", t - run[-1][0] >= STALE)):
+            yield run
+            run = []
+        if value is not None:
+            run.append((t, float(value)))
+    if run:
+        yield run
 
-    if not series_data:
-        d.add(String(width / 2 - 42, height / 2 - 4, "No telemetry in range", fontName="Helvetica", fontSize=8, fillColor=colors.HexColor("#64748B")))
+
+def _chart(title, readings, series, threshold=None, width=241, height=104):
+    """Render time-proportional vector traces with a common timeline for all charts."""
+    d = Drawing(width, height)
+    ink = colors.HexColor
+    muted = ink("#50657B")
+    d.add(Rect(0, 0, width, height, fillColor=ink("#F7FAFC"),
+               strokeColor=ink("#D8E2EB"), strokeWidth=0.5, rx=5, ry=5))
+
+    def label(x, y, text, size=7, color=muted, bold=False, anchor="start"):
+        d.add(String(x, y, text, fontName="Helvetica-Bold" if bold else "Helvetica",
+                     fontSize=size, fillColor=color, textAnchor=anchor))
+
+    label(10, height-14, title, 9, ink("#152F47"), True)
+    runs = [(list(_chart_runs(readings, key)), ink(color)) for key, color in series]
+    if not any(lines for lines, _ in runs):
+        label(width/2, height/2-4, "No readings in this period", 8, anchor="middle")
         return d
 
-    # Normalize X values to [0, max(1, count-1)] or relative seconds to keep LinePlot numerically clean
-    t0 = series_data[0][0]
-    pts = [(max(0.0, float(t - t0)), float(v)) for t, v in series_data]
-    if len(pts) == 1:
-        pts = [(0.0, pts[0][1]), (1.0, pts[0][1])]
-    x_max = max(p[0] for p in pts)
-    if x_max <= 0:
-        pts = [(float(i), p[1]) for i, p in enumerate(pts)]
-        x_max = float(len(pts) - 1)
+    network = threshold is None
+    peak = max(v for lines, _ in runs for line in lines for _, v in line)
+    if network:
+        scale, unit = 1, "B/s"
+        for larger in ["KB/s", "MB/s", "GB/s"]:
+            if peak < scale * 1024:
+                break
+            scale, unit = scale*1024, larger
+        ceiling = max(2, round(peak/scale * 0.55 + 0.5)*2)
+        label(63, height-14, unit)
+        label(width-64, height-14, "Down", 7.5, runs[0][1], True)
+        label(width-31, height-14, "Up", 7.5, runs[1][1], True)
+    else:
+        scale, ceiling = 1, 100
+        label(width-10, height-14, f"Limit {threshold}%", 7, ink("#A34425"), anchor="end")
 
-    lp = LinePlot()
-    lp.x = 34
-    lp.y = 18
-    lp.width = width - 46
-    lp.height = height - 40
-    lp.data = [pts]
-    lp.lines[0].strokeColor = stroke_color
-    lp.lines[0].strokeWidth = 1.6
-    lp.xValueAxis.valueMin = 0
-    lp.xValueAxis.valueMax = x_max
-    lp.xValueAxis.visibleLabels = 0
-    lp.xValueAxis.strokeColor = colors.HexColor("#CBD5E1")
-    lp.xValueAxis.tickDown = 0
-    lp.yValueAxis.valueMin = 0
-    lp.yValueAxis.valueMax = y_max if y_max > 0 else 1.0
-    lp.yValueAxis.valueSteps = [0, round(y_max * 0.5, 1), round(y_max, 1)]
-    escaped_suffix = y_suffix.replace("%", "%%")
-    lp.yValueAxis.labelTextFormat = f"%.0f{escaped_suffix}" if y_max >= 10 else f"%.1f{escaped_suffix}"
-    lp.yValueAxis.labels.fontSize = 6.5
-    lp.yValueAxis.labels.fillColor = colors.HexColor("#64748B")
-    lp.yValueAxis.strokeColor = colors.HexColor("#CBD5E1")
-    lp.yValueAxis.gridStrokeColor = colors.HexColor("#E2E8F0")
-    lp.yValueAxis.visibleGrid = 1
+    start, end = [float(row["ts"] if "ts" in row else row["t"]) for row in (readings[0], readings[-1])]
+    left, right, bottom, top = 32, width-10, 18, height-25
 
-    d.add(lp)
+    def x(ts):
+        return left + (right-left)*(ts-start)/(end-start) if end > start else (left+right)/2
 
-    if threshold is not None and 0 <= threshold <= y_max and y_max > 0:
-        ty = lp.y + (threshold / y_max) * lp.height
-        d.add(Line(lp.x, ty, lp.x + lp.width, ty, strokeColor=colors.HexColor("#EF4444"), strokeWidth=0.7, strokeDashArray=[3, 2]))
+    def y(value):
+        return bottom + (top-bottom)*value/scale/ceiling
 
-    # Footer start/end timestamps
-    start_lbl = datetime.fromtimestamp(series_data[0][0], timezone.utc).strftime("%H:%M:%S")
-    end_lbl = datetime.fromtimestamp(series_data[-1][0], timezone.utc).strftime("%H:%M:%S")
-    d.add(String(lp.x, 5, f"{start_lbl} UTC", fontName="Helvetica", fontSize=6.2, fillColor=colors.HexColor("#64748B")))
-    d.add(String(lp.x + lp.width - 42, 5, f"{end_lbl} UTC", fontName="Helvetica", fontSize=6.2, fillColor=colors.HexColor("#64748B")))
+    for value in (0, ceiling/2, ceiling):
+        yy = y(value*scale)
+        label(left-5, yy-2.5, f"{value:g}" + ("" if network else "%"), 6.5, anchor="end")
+        d.add(Line(left, yy, right, yy, strokeColor=ink("#D4E0E7"), strokeWidth=0.55))
+    if not network:
+        d.add(Line(left, y(threshold), right, y(threshold), strokeColor=ink("#E88B67"),
+                   strokeWidth=0.8, strokeDashArray=[3, 2]))
+    for lines, color in runs:
+        for line in lines:
+            if len(line) == 1:
+                d.add(Circle(x(line[0][0]), y(line[0][1]), 1.5, fillColor=color, strokeColor=None))
+            else:
+                points = [c for ts, val in line for c in (x(ts), y(val))]
+                d.add(PolyLine(points, strokeColor=color, strokeWidth=1.3, strokeLineJoin=1))
+    fmt = "%d %b %H:%M" if end-start >= 86400 else "%H:%M:%S"
+    for ts, anchor in [(start, "start"), (end, "end")] if end > start else [(start, "middle")]:
+        label(x(ts), 5, datetime.fromtimestamp(ts, timezone.utc).strftime(fmt) + " UTC", 6.5, anchor=anchor)
     return d
-
-
-def _build_network_chart(
-    readings: list[dict[str, Any]],
-    width: float = 235,
-    height: float = 105,
-) -> Drawing:
-    """Create a dual-series ReportLab chart for network download/upload speeds."""
-    valid = [
-        r for r in readings
-        if r.get("net_down_bps") is not None and r.get("net_up_bps") is not None
-    ]
-    d = Drawing(width, height)
-    d.add(Rect(0, 0, width, height, fillColor=colors.HexColor("#F8FAFC"), strokeColor=colors.HexColor("#E2E8F0"), strokeWidth=0.6, rx=4, ry=4))
-    d.add(String(10, height - 14, "Network Activity (KB/s)", fontName="Helvetica-Bold", fontSize=8.5, fillColor=colors.HexColor("#0F172A")))
-
-    if not valid:
-        d.add(String(width / 2 - 48, height / 2 - 4, "No network data in range", fontName="Helvetica", fontSize=8, fillColor=colors.HexColor("#64748B")))
-        return d
-
-    t0 = float(valid[0]["ts"] if "ts" in valid[0] else valid[0]["t"])
-    down_pts = [(max(0.0, float((r.get("ts") or r.get("t")) - t0)), float(r["net_down_bps"]) / 1024.0) for r in valid]
-    up_pts = [(max(0.0, float((r.get("ts") or r.get("t")) - t0)), float(r["net_up_bps"]) / 1024.0) for r in valid]
-    if len(down_pts) == 1:
-        down_pts = [(0.0, down_pts[0][1]), (1.0, down_pts[0][1])]
-        up_pts = [(0.0, up_pts[0][1]), (1.0, up_pts[0][1])]
-
-    x_max = max(p[0] for p in down_pts) or 1.0
-    peak_kb = max([p[1] for p in down_pts] + [p[1] for p in up_pts] + [1.0])
-    y_max = max(10.0, peak_kb * 1.15)
-
-    lp = LinePlot()
-    lp.x = 38
-    lp.y = 18
-    lp.width = width - 50
-    lp.height = height - 40
-    lp.data = [down_pts, up_pts]
-    lp.lines[0].strokeColor = colors.HexColor("#2563EB")
-    lp.lines[0].strokeWidth = 1.5
-    lp.lines[1].strokeColor = colors.HexColor("#06B6D4")
-    lp.lines[1].strokeWidth = 1.5
-    lp.xValueAxis.valueMin = 0
-    lp.xValueAxis.valueMax = x_max
-    lp.xValueAxis.visibleLabels = 0
-    lp.xValueAxis.strokeColor = colors.HexColor("#CBD5E1")
-    lp.xValueAxis.tickDown = 0
-    lp.yValueAxis.valueMin = 0
-    lp.yValueAxis.valueMax = y_max
-    lp.yValueAxis.valueSteps = [0, round(y_max * 0.5, 0), round(y_max, 0)]
-    lp.yValueAxis.labelTextFormat = "%.0f"
-    lp.yValueAxis.labels.fontSize = 6.5
-    lp.yValueAxis.labels.fillColor = colors.HexColor("#64748B")
-    lp.yValueAxis.strokeColor = colors.HexColor("#CBD5E1")
-    lp.yValueAxis.gridStrokeColor = colors.HexColor("#E2E8F0")
-    lp.yValueAxis.visibleGrid = 1
-    d.add(lp)
-
-    d.add(String(width - 96, height - 14, "Down", fontName="Helvetica-Bold", fontSize=6.8, fillColor=colors.HexColor("#2563EB")))
-    d.add(String(width - 54, height - 14, "Up", fontName="Helvetica-Bold", fontSize=6.8, fillColor=colors.HexColor("#06B6D4")))
-    start_lbl = datetime.fromtimestamp(float(valid[0].get("ts") or valid[0].get("t")), timezone.utc).strftime("%H:%M:%S")
-    end_lbl = datetime.fromtimestamp(float(valid[-1].get("ts") or valid[-1].get("t")), timezone.utc).strftime("%H:%M:%S")
-    d.add(String(lp.x, 5, f"{start_lbl} UTC", fontName="Helvetica", fontSize=6.2, fillColor=colors.HexColor("#64748B")))
-    d.add(String(lp.x + lp.width - 42, 5, f"{end_lbl} UTC", fontName="Helvetica", fontSize=6.2, fillColor=colors.HexColor("#64748B")))
-    return d
-
-
-class _NumberedCanvasMixin:
-    pass
 
 
 def build_pdf_report(
@@ -224,8 +168,8 @@ def build_pdf_report(
         pagesize=A4,
         leftMargin=16 * mm,
         rightMargin=16 * mm,
-        topMargin=18 * mm,
-        bottomMargin=18 * mm,
+        topMargin=11 * mm,
+        bottomMargin=16 * mm,
         title=f"VM Pulse Report - {machine_name}",
         author="VM Pulse",
     )
@@ -245,7 +189,7 @@ def build_pdf_report(
         fontName="Helvetica",
         fontSize=9,
         textColor=colors.HexColor("#0D9488"),
-        spaceAfter=10,
+        spaceAfter=2,
     )
     h2_style = ParagraphStyle(
         "VMPH2",
@@ -253,8 +197,10 @@ def build_pdf_report(
         fontName="Helvetica-Bold",
         fontSize=11,
         textColor=colors.HexColor("#0F172A"),
-        spaceBefore=10,
-        spaceAfter=5,
+        spaceBefore=7,
+        spaceAfter=4,
+        keepWithNext=True,
+        leading=13,
     )
     body_style = ParagraphStyle(
         "VMPBody",
@@ -272,7 +218,7 @@ def build_pdf_report(
     story.append(Paragraph("Virtual Machine Resource Monitoring System", title_style))
     story.append(
         Paragraph(
-            f"Machine: <b>{machine_name}</b> &nbsp;|&nbsp; Mode: {mode_label} &nbsp;|&nbsp; Generated: {generated_utc}",
+            f"Machine: <b>{escape(machine_name)}</b> &nbsp;|&nbsp; Mode: {mode_label} &nbsp;|&nbsp; Generated: {generated_utc}",
             body_style,
         )
     )
@@ -282,7 +228,7 @@ def build_pdf_report(
             body_style,
         )
     )
-    story.append(Spacer(1, 8))
+    story.append(Spacer(1, 3))
 
     # System specifications table
     story.append(Paragraph("System Specifications", h2_style))
@@ -294,6 +240,11 @@ def build_pdf_report(
         ["Logical CPUs", str(machine_meta.get("cores_logical") or machine_meta.get("cores") or "Unavailable"), "Physical Cores", str(machine_meta.get("cores_physical") or "Unavailable")],
         ["Total RAM", format_bytes(ram_total), "Total Disk (" + str(machine_meta.get("root") or "/") + ")", format_bytes(disk_total)],
     ]
+    cell = ParagraphStyle("Cell", parent=body_style, fontSize=8, leading=11)
+    for row in spec_rows:
+        for index, value in enumerate(row):
+            text = escape(value)
+            row[index] = Paragraph(text if index % 2 else f"<b>{text}</b>", cell)
     spec_tbl = Table(spec_rows, colWidths=[34 * mm, 55 * mm, 36 * mm, 53 * mm])
     spec_tbl.setStyle(
         TableStyle(
@@ -306,8 +257,8 @@ def build_pdf_report(
                 ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#F1F5F9")),
                 ("BACKGROUND", (2, 0), (2, -1), colors.HexColor("#F1F5F9")),
                 ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-                ("TOPPADDING", (0, 0), (-1, -1), 4),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
                 ("LEFTPADDING", (0, 0), (-1, -1), 5),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 5),
             ]
@@ -378,8 +329,8 @@ def build_pdf_report(
                 ("TEXTCOLOR", (0, 1), (-1, -1), colors.HexColor("#0F172A")),
                 ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
                 ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-                ("TOPPADDING", (0, 0), (-1, -1), 4),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
                 ("LEFTPADDING", (0, 0), (-1, -1), 5),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 5),
             ]
@@ -389,30 +340,33 @@ def build_pdf_report(
 
     # Charts grid (2x2)
     story.append(Paragraph("Telemetry Graphs", h2_style))
-    cpu_pts = [(float(r.get("ts") or r.get("t")), float(r["cpu"])) for r in readings]
-    ram_pts = [(float(r.get("ts") or r.get("t")), float(r["ram"])) for r in readings]
-    disk_pts = [(float(r.get("ts") or r.get("t")), float(r["disk"])) for r in readings]
-
-    c_cpu = _build_metric_chart("CPU Utilization (%)", cpu_pts, colors.HexColor("#0D9488"), 100.0, "%", limits["cpu"])
-    c_ram = _build_metric_chart("RAM Usage (%)", ram_pts, colors.HexColor("#4F46E5"), 100.0, "%", limits["ram"])
-    c_disk = _build_metric_chart("Disk Usage (%)", disk_pts, colors.HexColor("#9333EA"), 100.0, "%", limits["disk"])
-    c_net = _build_network_chart(readings)
+    c_cpu = _chart("CPU utilization", readings, [("cpu", "#078677")], limits["cpu"])
+    c_ram = _chart("Memory usage", readings, [("ram", "#514AD9")], limits["ram"])
+    c_disk = _chart("Disk usage", readings, [("disk", "#943EC4")], limits["disk"])
+    c_net = _chart("Network", readings, [("net_down_bps", "#2459D5"), ("net_up_bps", "#008783")])
 
     chart_tbl = Table([[c_cpu, c_ram], [c_disk, c_net]], colWidths=[89 * mm, 89 * mm])
     chart_tbl.setStyle(
         TableStyle(
             [
-                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 4),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 4),
                 ("TOPPADDING", (0, 0), (-1, -1), 2),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
             ]
         )
     )
     story.append(chart_tbl)
+    gaps = sum(row.get("gap_before", row.get("ts", row.get("t")) - prev.get("ts", prev.get("t")) >= STALE)
+               for prev, row in zip(readings, readings[1:]))
+    if gaps:
+        noun = "gap" if gaps == 1 else "gaps"
+        story.append(Paragraph(f"<b>{gaps} sampling {noun}.</b> Breaks in the lines mark missing readings.", body_style))
 
     # Alert summary
-    story.append(Paragraph("Alert Summary", h2_style))
+    alert_heading = "Alert Summary" if len(alerts) <= 12 else "Alert Summary (latest 12 shown)"
+    story.append(Paragraph(alert_heading, h2_style))
     if alerts:
         alert_rows = [["Resource", "Severity", "Status", "Peak", "Started (UTC)"]]
         for inc in alerts[:12]:
@@ -440,8 +394,8 @@ def build_pdf_report(
                 ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                 ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
                 ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-                ("TOPPADDING", (0, 0), (-1, -1), 4),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
                 ("LEFTPADDING", (0, 0), (-1, -1), 5),
             ]
         )
@@ -449,13 +403,13 @@ def build_pdf_report(
     story.append(al_tbl)
 
     # Recommendations
-    story.append(Paragraph("Resource Recommendations", h2_style))
+    story.append(Paragraph("Current Resource Recommendations", h2_style))
     if recommendations:
         for rec in recommendations:
             story.append(
                 Paragraph(
-                    f"<b>[{rec['severity'].upper()} · {rec['pattern']}] {rec['title']}</b> — {rec['reason']} "
-                    f"<i>Suggested actions:</i> {' '.join(rec['actions'])}",
+                    f"<b>[{escape(rec['severity'].upper())} · {escape(rec['pattern'])}] {escape(rec['title'])}</b> — {escape(rec['reason'])} "
+                    f"<i>Suggested actions:</i> {escape(' '.join(rec['actions']))}",
                     body_style,
                 )
             )
@@ -467,6 +421,7 @@ def build_pdf_report(
         canvas.saveState()
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(colors.HexColor("#64748B"))
+        canvas.setStrokeColor(colors.HexColor("#C9D6E2"))
         canvas.line(16 * mm, 13 * mm, A4[0] - 16 * mm, 13 * mm)
         canvas.drawString(16 * mm, 8.5 * mm, f"VM Pulse · Virtual Machine Resource Monitoring System · {machine_name}")
         canvas.drawRightString(A4[0] - 16 * mm, 8.5 * mm, f"Page {doc_obj.page}")

@@ -85,8 +85,11 @@ window.VMPulse = window.VMPulse || {};
     const m = VP.currentMachine();
     if (!m) return;
     try {
-      const data = await VP.apiGet(`/api/history?name=${encodeURIComponent(m.name)}&minutes=${VP.state.chartMinutes}&max_points=300`);
-      VP.state.historyCache = data;
+      const minutes = VP.state.chartMinutes;
+      const data = await VP.apiGet(`/api/history?name=${encodeURIComponent(m.name)}&minutes=${minutes}&max_points=300`);
+      if (VP.currentMachine()?.name === m.name && VP.state.chartMinutes === minutes) {
+        VP.state.historyCache = { ...data, minutes };
+      }
     } catch (e) {
       console.error(e);
     }
@@ -105,7 +108,7 @@ window.VMPulse = window.VMPulse || {};
     if (mins <= 15) {
       pts = m.history.filter(p => p[0] >= startTs);
     } else if (VP.state.historyCache && VP.state.historyCache.machine === m.name) {
-      pts = VP.state.historyCache.points.map(r => [r.ts, r.cpu, r.ram, r.disk]);
+      pts = VP.state.historyCache.points.map(r => [r.ts, r.cpu, r.ram, r.disk, r.gap_before]);
     } else {
       pts = m.history;
     }
@@ -178,7 +181,7 @@ window.VMPulse = window.VMPulse || {};
     const ramTop = `${VP.formatGiBNum(r.ram_used)} / ${VP.formatGiB(r.ram_total)} Used`;
     const ramBot = r.ram_available !== undefined && r.ram_available !== null
       ? `${VP.formatGiB(r.ram_available)} Available`
-      : "Available: Unavailable";
+      : "Available memory unknown";
     setResCard("ram", `${r.ram.toFixed(1)}<small>%</small>`, ramTop, ramBot, snap.limits.ram);
 
     const diskCard = $("card-disk");
@@ -201,7 +204,9 @@ window.VMPulse = window.VMPulse || {};
 
     // Section C: Chart
     if (!VP.state.chartPaused) {
-      if (VP.state.chartMinutes > 15 && (!VP.state.historyCache || VP.state.historyCache.machine !== m.name)) {
+      const cached = VP.state.historyCache;
+      if (VP.state.chartMinutes > 15 && (!cached || cached.machine !== m.name ||
+          cached.minutes !== VP.state.chartMinutes || snap.now - cached.end_ts >= 10)) {
         VP.fetchOverviewHistory().then(VP.drawOverviewChart);
       } else {
         VP.drawOverviewChart();
