@@ -10,10 +10,11 @@ window.VMPulse = window.VMPulse || {};
     if (range === "custom") {
       const s = $("rep-start").value;
       const e = $("rep-end").value;
-      if (s && e) {
-        params.set("start", String(new Date(s).getTime() / 1000));
-        params.set("end", String(new Date(e).getTime() / 1000));
-      }
+      const start = new Date(s).getTime() / 1000;
+      const end = new Date(e).getTime() / 1000;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) return null;
+      params.set("start", String(start));
+      params.set("end", String(end));
     } else {
       params.set("minutes", range);
     }
@@ -23,12 +24,14 @@ window.VMPulse = window.VMPulse || {};
   VP.updateReportLinks = function () {
     const $ = VP.$;
     const machine = $("rep-machine").value;
-    if (!machine) {
-      $("rep-csv-btn").setAttribute("aria-disabled", "true");
-      $("rep-pdf-btn").setAttribute("aria-disabled", "true");
+    const qs = machine && buildQuery();
+    if (!qs) {
+      for (const id of ["rep-csv-btn", "rep-pdf-btn"]) {
+        $(id).removeAttribute("href");
+        $(id).setAttribute("aria-disabled", "true");
+      }
       return;
     }
-    const qs = buildQuery();
     $("rep-csv-btn").href = "/export.csv?" + qs;
     $("rep-pdf-btn").href = "/export.pdf?" + qs;
     $("rep-csv-btn").removeAttribute("aria-disabled");
@@ -66,6 +69,7 @@ window.VMPulse = window.VMPulse || {};
     const machine = $("rep-machine").value;
     if (!machine) return;
     const qs = buildQuery();
+    if (!qs) return VP.toast("Choose a valid start and end time.", "error");
     try {
       const data = await VP.apiGet("/api/analytics?" + qs);
       const st = data.stats;

@@ -483,6 +483,9 @@ class Database:
         severity: str | None = None,
         status: str | None = None,
         limit: int = 200,
+        *,
+        started_from: float | None = None,
+        started_to: float | None = None,
     ) -> list[dict[str, Any]]:
         clauses: list[str] = []
         params: list[Any] = []
@@ -498,6 +501,16 @@ class Database:
         if status:
             clauses.append("status = ?")
             params.append(status)
+        # Filter before LIMIT so newer incidents cannot displace a historical report.
+        if started_from is not None:
+            clauses.append("start_ts >= ?")
+            params.append(started_from)
+        if started_to is not None:
+            clauses.append("start_ts <= ?")
+            params.append(started_to)
+        order = "start_ts DESC, id DESC"
+        if started_from is None and started_to is None:
+            order = "CASE WHEN status = 'active' THEN 0 ELSE 1 END, " + order
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         params.append(max(1, min(limit, 1000)))
         with self._lock:
@@ -506,7 +519,7 @@ class Database:
                     f"""
                     SELECT * FROM alert_incidents
                     {where}
-                    ORDER BY CASE WHEN status = 'active' THEN 0 ELSE 1 END, start_ts DESC
+                    ORDER BY {order}
                     LIMIT ?
                     """,
                     params,

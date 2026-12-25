@@ -222,6 +222,13 @@ def create_app(monitor: Monitor, token: str | None = None, listen_host: str | No
     def status():
         return jsonify(monitor.snapshot()), {"Cache-Control": "no-store"}
 
+    def check_agent_token():
+        if token is None:
+            abort(404)
+        auth = request.headers.get("Authorization", "")
+        if not secrets.compare_digest(auth.encode(), ("Bearer " + token).encode()):
+            abort(401)
+
     @app.post("/api/readings")
     def receive():
         if token is None:
@@ -231,9 +238,7 @@ def create_app(monitor: Monitor, token: str | None = None, listen_host: str | No
         raw_len = len(request.get_data(cache=True) or b"")
         if raw_len > READINGS_MAX_BYTES:
             abort(413)
-        auth = request.headers.get("Authorization", "")
-        if not secrets.compare_digest(auth.encode(), ("Bearer " + token).encode()):
-            abort(401)
+        check_agent_token()
         data = request.get_json(silent=True)
         if not validate(data):
             abort(400)
@@ -244,13 +249,14 @@ def create_app(monitor: Monitor, token: str | None = None, listen_host: str | No
             abort(409)
         return jsonify(accepted=True), 201
 
+    @app.post("/api/agent/check")
+    def check_pairing():
+        check_agent_token()
+        return "", 204
+
     @app.post("/api/agent/details")
     def receive_details():
-        if token is None:
-            abort(404)
-        auth = request.headers.get("Authorization", "")
-        if not secrets.compare_digest(auth.encode(), ("Bearer " + token).encode()):
-            abort(401)
+        check_agent_token()
         data = request.get_json(silent=True)
         name, cleaned = validate_details(data)
         if not name or cleaned is None:
@@ -455,6 +461,11 @@ def create_app(monitor: Monitor, token: str | None = None, listen_host: str | No
         minutes = request.args.get("minutes", default=60, type=int)
         start = request.args.get("start", type=float)
         end = request.args.get("end", type=float)
+        for key, value in (("start", start), ("end", end)):
+            if key in request.args and (value is None or not math.isfinite(value) or not 0 <= value < 253402300800):
+                abort(400, "Invalid report timestamp")
+        if start is not None and end is not None and start > end:
+            abort(400, "Report start must precede the end")
         pdf_bytes = monitor.export_pdf(name, start_ts=start, end_ts=end, minutes=minutes)
         if pdf_bytes is None:
             abort(404)
