@@ -6,222 +6,244 @@
 ![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla%20ES6-F7DF1E?logo=javascript&logoColor=black)
 ![HTML5](https://img.shields.io/badge/HTML5-Semantic-E34F26?logo=html5&logoColor=white)
 ![CSS3](https://img.shields.io/badge/CSS3-Design%20Tokens-1572B6?logo=css3&logoColor=white)
-![VirtualBox](https://img.shields.io/badge/Oracle%20VirtualBox-Ubuntu%20Guest%20Tested-183A61?logo=virtualbox&logoColor=white)
+![VirtualBox](https://img.shields.io/badge/Oracle%20VirtualBox-Host%20%26%20Ubuntu%20Tested-183A61?logo=virtualbox&logoColor=white)
 
-**Version:** `2.0.0`
+> **Version:** `2.0.0` · A lightweight, offline-capable host and virtual machine telemetry platform powered by Python, `psutil`, SQLite, ReportLab, and Vanilla ES6 + SVG.
+
+---
 
 ## Project Overview
 
-VM Pulse is a lightweight, offline-capable **Virtual Machine Resource Monitoring System** built for Virtualization and Cloud Computing coursework and local lab environments. It collects real operating-system telemetry using `psutil`, stores historical readings in SQLite, tracks threshold alert incidents, generates rule-based recommendations, and exports CSV and A4 PDF reports through a clean multi-page web dashboard.
+**VM Pulse** (**Virtual Machine Resource Monitoring System**) is an individual B.Tech Virtualization and Cloud Computing project built to monitor host machines and virtual machine guests without external cloud services, Docker containers, heavy frontend frameworks, or internet dependency after setup.
+
+Real operating-system telemetry is collected via `psutil` every `2` seconds (`DEFAULT_INTERVAL`), transmitted over an isolated VirtualBox host-only network using Bearer-token HTTP requests (or sampled directly in local standalone mode), persisted in a thread-safe WAL-mode SQLite database (`data/vm_pulse.db`), and surfaced across an eight-page web dashboard featuring peak-preserving interactive charts, incident tracking, rule-based resource recommendations, and downloadable CSV and A4 PDF reports.
+
+---
 
 ## Problem Statement
 
-Students and lab administrators running multiple VirtualBox virtual machines on modest hardware (such as an 8 GB RAM laptop) need a unified, low-overhead monitoring console to observe guest CPU, memory, disk, network, and process behavior, inspect historical utilization across restarts, and generate diagnostic reports without heavy enterprise agents or external cloud dependencies.
+Students, developers, and lab administrators running virtual machines on modest hardware (such as an 8 GB RAM, 8-logical-CPU laptop) need a unified, low-overhead way to monitor both the host and guest operating systems simultaneously—tracking CPU spikes, memory pressure, disk capacity, network throughput, and connectivity dropouts across restarts—without deploying heavyweight monitoring stacks or exposing telemetry to external servers.
 
-## Objectives
+---
 
-1. Collect real, non-simulated OS telemetry (CPU, RAM, Disk, Network I/O, Read-Only Processes, System Specifications) via `psutil`.
-2. Support both **Local Monitoring** and **Multi-VM Receiver Mode** using token-authenticated HTTP over trusted private VirtualBox host-only networks.
-3. Persist telemetry readings, alert incidents, and configuration in **SQLite** with automatic retention pruning and peak-preserving downsampling.
-4. Provide rule-based resource recommendations, incident lifecycle management, and downloadable **CSV** and **A4 PDF** reports.
-5. Keep resource overhead low and require zero internet connectivity after initial package installation.
+## Project Objectives
+
+1. **Collect Real System Telemetry**: Measure live CPU, RAM, Disk, Network I/O, optional read-only Processes, and hardware metadata directly from `psutil` with zero simulated production data.
+2. **Support Standalone & Multi-VM Topologies**: Run seamlessly on a single machine (`--name`) or as a centralized receiver (`--listen`) collecting authenticated telemetry from Windows hosts and VirtualBox Ubuntu guests.
+3. **Persist & Downsample Accurately**: Store historical telemetry, alert incidents, and settings in SQLite with automatic retention pruning, outage segmentation, and peak-preserving downsampling.
+4. **Surface Actionable Diagnostics**: Provide deduplicated Warning/Critical/Offline alert incidents, rule-based spike-vs-sustained recommendations, and exportable CSV and vector A4 PDF reports.
+5. **Operate Reliably After Reboot**: Persist receiver tokens securely (`DPAPI` on Windows, `0600` config on Linux), start the Ubuntu guest agent at boot via `systemd --user` lingering, and recover automatically when the host receiver restarts.
+
+---
 
 ## Key Features
 
-- **8-Page Responsive Dashboard**: `Overview`, `Machines`, `Resource Analytics`, `Processes`, `Network`, `Alerts`, `Reports`, and `Settings` with collapsible desktop sidebar, mobile drawer, and Light / Dark / System themes.
-- **Custom Machine Selector**: Accessible dropdown with live status dots, OS metadata, keyboard navigation, and automatic search when more than 5 machines are connected.
-- **Interactive SVG Charts**: Live and historical CPU, RAM, and Disk charts (`1m` to `24h` and custom ranges) with hover crosshairs, series toggles, persistent threshold reference toggle, pause/resume, and fullscreen mode.
-- **Real-Time Network Monitoring**: Download and upload speeds (`B/s`–`GB/s`) calculated via monotonic elapsed time with counter-reset protection, clearly separating period transfers from cumulative OS counters.
-- **Read-Only Process Monitor**: Cached background scanning normalized `0–100%` across logical CPUs, with search, status filtering, sorting, pagination, and opt-in guest process reporting (`--enable-processes`).
-- **SQLite Persistence & Analytics**: Thread-safe WAL-mode database (`data/vm_pulse.db`, auto-initialized on startup) with 7-day configurable retention, peak-preserving downsampling, and timestamp-weighted analytics excluding offline gaps.
-- **Alert Incident Lifecycle**: `Normal`, `Warning`, `Critical`, and `Offline` severities, duplicate incident prevention, automatic resolution, separate offline tracking, and non-resolving acknowledgement.
-- **CSV & A4 PDF Reports**: Backward-compatible CSV export and ReportLab A4 PDF reports with specification tables, summary statistics, vector charts, alerts, and rule-based recommendations.
+- **Eight-Page Web Dashboard**: `Overview`, `Machines`, `Resource Analytics`, `Processes`, `Network`, `Alerts`, `Reports`, and `Settings` with a collapsible desktop sidebar, mobile drawer, and instant Light / Dark / System themes.
+- **Custom Machine Selector**: Accessible top-bar dropdown showing live online/offline indicators, operating system labels, keyboard navigation, and automatic search filtering when more than 5 machines are connected.
+- **Peak-Preserving SVG Telemetry Charts**: Live and historical CPU, RAM, and Disk visualizations (`1m` to `24h` plus custom ranges) featuring `Cur / Min / Avg / Max` summary strips, exact peak timestamps, min–max spike envelopes, toggleable Warning (`W`) and Critical (`C`) threshold lines, crosshairs, pause/resume, and fullscreen view.
+- **Multi-VM Comparison & System Inventory**: Side-by-side comparison across up to `32` monitored machines (`MAX_MACHINES`) alongside hardware metadata and mounted partition breakdowns.
+- **Real-Time Network Monitoring**: Monotonic-time throughput calculation (`B/s` to `GB/s`) with counter-reset protection, period transfer totals separated from cumulative OS counters, and per-interface link/packet/error tables.
+- **Read-Only Process Inspection**: Cached ~6-second background process scans normalized `0–100%` across logical CPUs, with search, status filtering, sorting, pagination, and explicit opt-in (`--enable-processes`) for remote guests.
+- **Incident Lifecycle & Recommendations**: Deduplicated incidents (`Normal`, `Warning`, `Critical`, `Offline`), automatic resolution, non-resolving operator acknowledgement, and rule-based recommendations distinguishing brief spikes from sustained load.
+- **CSV & Vector A4 PDF Export**: Backward-compatible CSV export and ReportLab A4 PDF reports containing machine specifications, utilization statistics, 2×2 vector telemetry graphs, alert summaries, and recommendations.
+
+---
+
+## Dashboard Screenshots
+
+Screenshots below are actual captures taken from a live dual-machine VirtualBox lab (`Windows-01` host + `Ubuntu-01` VirtualBox guest). Additional feature-specific screenshots appear inline in their corresponding sections below.
+
+### Overview Dashboard (Light & Dark Themes)
+
+![Overview dashboard in light mode monitoring Windows-01](docs/screenshots/01-overview-windows-light.png)
+*Overview page in Light Mode monitoring `Windows-01` in Multi-VM receiver mode: compact warning banner (`89.4% > 85%`), balanced 8-column Machine Summary strip, 4 KPI cards, and 1-minute Live Resource History chart with peak markers and W/C thresholds.*
+
+![Overview dashboard in dark mode monitoring Ubuntu-01 with custom machine selector open](docs/screenshots/02-overview-ubuntu-dark.png)
+*Overview page in Dark Mode switched to `Ubuntu-01` (`Linux 6.8.0-163-generic`), showing the custom machine selector dropdown with live status dots alongside `Ubuntu-01` peak badges (`Disk 52.0%`, `RAM 17.1%`, `CPU 9.2%`).*
+
+### Overview Operational Widgets & Connected Machines
+
+![Overview bottom widgets showing Top 5 Processes, Active Alerts, Resource Recommendations, and Connected Machines](docs/screenshots/03-overview-widgets-recommendations.png)
+*Overview operational widgets: Top 5 resource consumers (including `VirtualBoxVM.exe`), active alert summary, sustained RAM rule-based recommendation, and live status cards for `Ubuntu-01` and `Windows-01`.*
+
+---
 
 ## System Architecture
 
-VM Pulse follows an agent-based monitoring architecture. A lightweight Python agent runs inside the Ubuntu virtual machine and collects resource utilization metrics using `psutil`. These readings are transmitted to a centralized Flask receiver running on the Windows host through a VirtualBox host-only network.
-
-The receiver processes incoming readings, evaluates resource thresholds, stores historical monitoring data in SQLite and provides real-time visualization through the web dashboard.
+VM Pulse uses an agent-based pull/push architecture tailored for isolated VirtualBox labs. Lightweight Python agents (`agent.py`) sample host and guest metrics with `psutil` and transmit JSON telemetry over a VirtualBox host-only network to a centralized Flask receiver (`app.py --listen`). The receiver authenticates every request with a Bearer token, validates bounded payloads, updates an in-memory live cache, persists telemetry and incident state to SQLite (`data/vm_pulse.db`), and serves the eight-page web dashboard.
 
 ```mermaid
 flowchart TD
-    A["Windows Laptop"] --> B["Oracle VirtualBox"]
-    B --> C["Ubuntu Virtual Machine"]
-    C --> D["Python Monitoring Agent"]
-    D -->|Host-only network| E["Flask Receiver on Windows"]
-    E --> F["SQLite Database"]
-    E --> G["VM Pulse Dashboard"]
-    G --> H["Live Monitoring"]
-    G --> I["Alerts and Analytics"]
-    G --> J["PDF and CSV Reports"]
+    Host["Windows 11 Host Laptop"] --> VBox["Oracle VirtualBox Hypervisor"]
+    VBox --> Ubuntu["Ubuntu Server Guest VM"]
+    Host --> WinAgent["Windows Monitoring Agent (agent.py + psutil)"]
+    Ubuntu --> UbuAgent["Ubuntu Systemd Agent (agent.py + psutil)"]
+    WinAgent -->|"Bearer Token HTTP (/api/readings & /api/agent/details)"| Receiver["Flask Receiver (app.py --listen)"]
+    UbuAgent -->|"Host-Only Network 192.168.56.x"| Receiver
+    Receiver --> DB["SQLite WAL Database (data/vm_pulse.db)"]
+    Receiver --> Alerts["Alert Incident Manager & Recommendations"]
+    Receiver --> Dashboard["VM Pulse Web Dashboard (8 Pages)"]
+    Dashboard --> LiveUI["Live Monitoring & Processes"]
+    Dashboard --> AnalyticsUI["Analytics & Peak Charts"]
+    Dashboard --> ReportsUI["CSV & A4 PDF Export"]
 ```
 
 ### Architecture Components
 
 | Component | Responsibility |
-|---|---|
-| Windows Laptop | Hosts the virtualization environment and monitoring receiver |
-| Oracle VirtualBox | Creates and manages virtual machines |
-| Ubuntu Virtual Machine | Provides the isolated guest operating system |
-| Python Monitoring Agent | Collects real-time resource utilization metrics |
-| Host-only Network | Enables communication between the guest and host |
-| Flask Receiver | Receives, validates and processes monitoring data |
-| SQLite Database | Stores historical readings, settings and alert incidents |
-| VM Pulse Dashboard | Displays real-time and historical monitoring information |
+| --- | --- |
+| Windows Host Laptop | Runs VirtualBox, hosts the Flask receiver, and optionally runs `Windows-01` telemetry collection |
+| Oracle VirtualBox | Provides isolated virtualization and the host-only virtual network interface (`192.168.56.x`) |
+| Ubuntu Server Guest VM | Isolated Linux guest executing `agent.py` continuously under user `systemd` |
+| Python Agents (`agent.py`) | Collect CPU, RAM, Disk, Network, static metadata, interfaces, partitions, and opt-in process metrics via `psutil` |
+| Flask Receiver (`app.py`) | Enforces Bearer auth, validates 4 KB `/api/readings` and 64 KB `/api/agent/details` payloads, protects local admin routes with CSRF/origin checks |
+| SQLite Database (`core/database.py`) | Stores machine specs, readings, incidents, and settings in WAL mode with peak-preserving downsampling |
+| Alert & Analytics Engines (`core/alerts.py`, `core/analytics.py`) | Tracks deduplicated incidents, computes timestamp-weighted stats excluding gaps, and generates rule-based advice |
+| VM Pulse Dashboard (`templates/`, `static/`) | Renders responsive SVG charts, live tables, themes, and download triggers with vanilla ES6 |
 
 ### Monitoring Modes
 
-#### Local Monitoring
+- **Local Monitoring (`app.py --name <label>`)**: Runs two background threads inside the Flask process (`sample_here` and `sample_processes_here`) to sample and display only the local computer on `127.0.0.1:5050` with receiver ingestion routes disabled (`404`).
+- **Multi-VM Receiver Mode (`app.py --listen <host-only-ip>`)**: Listens on the private host-only adapter, rejects non-private/unspecified/multicast addresses, accepts token-authenticated agent pushes from up to `32` machines, and isolates host telemetry from guest telemetry.
 
-VM Pulse collects resource utilization metrics directly from the machine running the Flask application.
+---
 
-#### Multi-VM Monitoring
+## VirtualBox Integration
 
-Independent monitoring agents run inside virtual machines and transmit their readings to a centralized receiver using token-authenticated HTTP requests over a trusted private network.
+VM Pulse pairs a dual-NIC VirtualBox VM configuration so the guest retains internet access during setup while sending monitoring traffic exclusively across the host-only network:
 
-> **[Verified in VirtualBox](#virtualbox-lab-results)** · An Ubuntu Server guest sent live readings to a Windows 11 receiver over a host-only network. A second agent on Windows let us compare the host and guest on the same dashboard.
+- **Adapter 1 — NAT**: Used inside Ubuntu Server for OS updates, `pip install psutil`, and cloning or downloading `ubuntu.py` / `agent.py`.
+- **Adapter 2 — Host-only Adapter**: Connects the guest directly to the Windows host on a private subnet (for example `192.168.56.1` on Windows (`ipconfig`) and `192.168.56.101` on Ubuntu (`ip -br -4 addr`)).
 
-## Application Modules
+Because host-only traffic never leaves the local VirtualBox virtual switch, telemetry stays inside the isolated lab network.
 
-| Module | Purpose |
-| --- | --- |
-| [app.py](app.py) | Flask server, CLI parser, request validation, CSRF/token security, API routes |
-| [agent.py](agent.py) | Lightweight standalone guest agent (`psutil` as sole third-party dependency) |
-| [core/monitor.py](core/monitor.py) | Central `CoreMonitor` coordinating in-memory cache and SQLite storage |
-| [core/database.py](core/database.py) | Thread-safe WAL-mode SQLite schema, retention pruning, downsampled queries |
-| [core/network.py](core/network.py) | Monotonic-time delta speed calculation, counter-reset handling, unit formatting |
-| [core/system_info.py](core/system_info.py) | Static hardware metadata, partitions, interfaces, non-blocking `ProcessSampler` |
-| [core/alerts.py](core/alerts.py) | Incident lifecycle, severity classification, deduplication, acknowledgement |
-| [core/analytics.py](core/analytics.py) | Timestamp-weighted statistics excluding offline periods |
-| [core/recommendations.py](core/recommendations.py) | Rule-based spike vs. sustained resource recommendations |
-| [core/reports.py](core/reports.py) | CSV exporter and ReportLab A4 PDF report generator |
-| [core/settings.py](core/settings.py) | Validated SQLite settings with CLI override precedence |
+---
+
+## Automatic Startup and Reconnection Workflow
+
+First-time pairing (`launch.py` option `3` + `ubuntu.py`) establishes a durable token and a boot-persistent Linux user service so neither machine needs manual token entry or SSH session babysitting on future runs.
+
+```mermaid
+sequenceDiagram
+    participant User as Operator
+    participant Win as Windows Launcher (launch.py)
+    participant DPAPI as Windows DPAPI / Linux Env
+    participant Rx as Flask Receiver (app.py --listen)
+    participant Ubu as Ubuntu Guest (ubuntu.py + systemd)
+
+    rect rgb(235, 248, 246)
+        Note over User,Ubu: First-Time Pairing (Launcher Option 3)
+        User->>Win: Choose Option 3 (Pair Ubuntu)
+        Win->>DPAPI: receiver_token(pair=True) -> protect in receiver.dpapi
+        Win->>Rx: Start receiver & display token once
+        User->>Ubu: Run python3 ubuntu.py & enter hidden token
+        Ubu->>Rx: POST /api/agent/check (Bearer token)
+        Rx-->>Ubu: HTTP 204 No Content (token verified)
+        Ubu->>DPAPI: Write ~/.config/vm-pulse/agent.env (0600)
+        Ubu->>Ubu: sudo loginctl enable-linger & enable vm-pulse-agent.service
+    end
+
+    rect rgb(238, 242, 255)
+        Note over User,Ubu: Normal Lab Boot & Auto-Reconnection (Launcher Option 2)
+        Ubu->>Ubu: Ubuntu boots -> systemd starts agent.py (even without login)
+        Ubu->>Rx: POST /api/readings (retries every 2s if receiver offline)
+        User->>Win: Choose Option 2 (reuses saved DPAPI token silently)
+        Win->>Rx: Start receiver & Windows-01 agent
+        Ubu->>Rx: Reconnects automatically with saved token
+        Rx-->>Win: Dashboard shows Windows-01 & Ubuntu-01 both Online
+    end
+```
+
+![Ubuntu terminal pairing setup showing token validation and systemd user service activation](docs/screenshots/15-ubuntu-systemd-pairing.png)
+*Ubuntu VM setup with `python3 ubuntu.py`: process sharing prompt, hidden token input verified against `192.168.56.1:5050`, boot lingering enabled, and `vm-pulse-agent.service` running as `active`.*
+
+---
 
 ## Technology Stack
 
-| Layer | Technology |
-| --- | --- |
-| Backend | Python 3.10+, Flask 3.1+ |
-| Telemetry | `psutil` 6.0–7.x |
-| Persistence | Python built-in `sqlite3` (WAL mode) |
-| Reporting | ReportLab 4+ (PDF), Python `csv` (CSV) |
-| Frontend | HTML5, CSS3 (CSS Variables), Vanilla JavaScript, SVG |
-| Testing | Python `unittest` |
+| Layer | Technology | Purpose |
+| --- | --- | --- |
+| Backend Framework | Python 3.10+, Flask `>=3.1,<4` | HTTP API routes, receiver ingestion, template rendering |
+| System Telemetry | `psutil` `>=6,<8` | CPU, RAM, swap, disk, network counters, partitions, processes |
+| Database | SQLite (`sqlite3`, WAL mode) | Durable metrics, machine metadata, incidents, and settings |
+| Report Generation | ReportLab `>=4,<6`, Python `csv` | Styled A4 PDF telemetry reports with vector graphs & CSV export |
+| Token Security | Windows `CryptProtectData` (DPAPI), `secrets` | User-scoped local token encryption and timing-safe Bearer checks |
+| Frontend | HTML5, CSS3 (CSS Variables), Vanilla JS ES6, SVG | Zero-build 8-page SPA, theme system, responsive charts & tables |
+| Automated Testing | Python `unittest` | Unit, integration, launcher, pairing, SQLite, and PDF report tests |
 
-## Project Structure
+---
+
+## Project Directory Structure
 
 ```text
 VM-Pulse/
-├── app.py
-├── agent.py
-├── launch.py
-├── ubuntu.py
-├── Start VM Pulse.cmd
-├── requirements.txt
-├── README.md
-├── .gitignore
-├── test_monitor.py
+├── app.py                     # Flask application, validation, API endpoints, local sampler & CLI
+├── agent.py                   # Lightweight standalone host/guest monitoring agent (psutil only)
+├── launch.py                  # Interactive Windows launcher (modes 1, 2, 3 & host-only adapter picker)
+├── ubuntu.py                  # Ubuntu user systemd installer (--host, --name, --remove)
+├── Start VM Pulse.cmd         # One-click Windows bootstrapper (venv setup + launch.py)
+├── requirements.txt           # Core runtime dependencies (Flask, psutil, reportlab)
+├── README.md                  # Project documentation
+├── .gitignore                 # Excludes venvs, SQLite DBs, tokens, logs, exports, VM images
+├── test_monitor.py            # Core monitoring, CSV, validation, retention & auth tests
 ├── core/
 │   ├── __init__.py
-│   ├── alerts.py
-│   ├── analytics.py
-│   ├── database.py
-│   ├── lab_token.py
-│   ├── monitor.py
-│   ├── network.py
-│   ├── recommendations.py
-│   ├── reports.py
-│   ├── settings.py
-│   └── system_info.py
+│   ├── alerts.py              # Threshold classification, incident deduplication, acknowledgement
+│   ├── analytics.py           # Timestamp-weighted statistics & outage exclusion
+│   ├── database.py            # WAL SQLite persistence, bucketed peak downsampling, retention
+│   ├── lab_token.py           # DPAPI / Linux receiver token persistence
+│   ├── monitor.py             # CoreMonitor coordinator, cache hydration, snapshot assembly
+│   ├── network.py             # Monotonic delta transfer speed, reset guards, byte/speed formatting
+│   ├── recommendations.py     # Rule-based spike vs. sustained resource advisor
+│   ├── reports.py             # Backward-compatible CSV and A4 ReportLab PDF builder
+│   ├── settings.py            # Validated persistent settings with CLI override precedence
+│   └── system_info.py         # Static OS/hardware metadata, partitions, interfaces, ProcessSampler
 ├── templates/
-│   └── index.html
+│   └── index.html             # Single-page dashboard shell with inline theme-flash guard
 ├── static/
 │   ├── css/
-│   │   ├── responsive.css
-│   │   ├── style.css
-│   │   └── themes.css
+│   │   ├── style.css          # Core component and layout styling
+│   │   ├── themes.css         # Light & Dark mode CSS variables
+│   │   └── responsive.css     # Desktop, tablet, and mobile breakpoints
 │   └── js/
-│       ├── alerts.js
-│       ├── analytics.js
-│       ├── app.js
-│       ├── charts.js
-│       ├── machines.js
-│       ├── network.js
-│       ├── overview.js
-│       ├── processes.js
-│       ├── reports.js
-│       ├── settings.js
-│       └── state.js
+│       ├── state.js           # Shared state, CSRF fetch helper, formatters, preferences
+│       ├── charts.js          # SVG sparklines, percentage charts, peak markers, thresholds, network charts
+│       ├── app.js             # Navigation, polling loop, custom machine selector, export & theme toggles
+│       ├── overview.js        # Overview cards, summary strip, alert banner, dashboard widgets
+│       ├── machines.js        # Machine table, side-by-side comparison, system & partition specs
+│       ├── analytics.js       # Historical analytics page & breach breakdown
+│       ├── processes.js       # Read-only process search, filter, sort & pagination
+│       ├── network.js         # Network throughput chart, period vs. OS counters, interface table
+│       ├── alerts.js          # Incident filtering & acknowledgement
+│       ├── reports.js         # CSV/PDF report generator & telemetry preview
+│       └── settings.js        # Appearance, monitoring, threshold, retention & app info form
+├── docs/
+│   └── screenshots/           # Actual captured lab screenshots referenced in documentation
 └── tests/
     ├── __init__.py
-    ├── test_boot_reports.py
-    ├── test_features.py
-    └── test_lab.py
+    ├── test_boot_reports.py   # Launcher pairing, Ubuntu systemd setup & PDF window tests
+    ├── test_features.py       # SQLite, analytics, recommendations, alerts, settings & peak downsampling tests
+    └── test_lab.py            # Chart gap/envelope edge cases & launcher safety tests
 ```
 
-## Quick start on Windows
+---
 
-Extract the project to a writable folder. Double-click **Start VM Pulse.cmd**. On first use it creates a local virtual environment and installs dependencies if needed. This requires Python 3.10 or newer with the Windows `py` launcher and internet access for package installation.
+## Installation and Prerequisites
 
-- Choose **1** for Windows monitoring on localhost. The dashboard opens in the default browser.
-- Choose **2** to run the receiver and Windows agent together. Enter the IPv4 address of the VirtualBox host-only adapter, then choose whether to share the Windows process list. Verify the adapter in `ipconfig` first. Other private interfaces can also appear in the list.
-- Choose **3** once to pair an Ubuntu guest for automatic startup. After pairing, use **2** each time you start the lab. For temporary sessions you can still [run the agent manually](#3-start-the-ubuntu-agent).
+### Prerequisites
 
-Keep the launcher open while monitoring. **Ctrl+C** stops the receiver and its Windows agent.
+- **Python**: `3.10` or newer (tested on Python `3.13.7` on Windows 11 and Python `3.12` on Ubuntu 24.04.5 LTS).
+- **Windows Launcher**: Requires the Windows `py` launcher (`py -3`) when using `Start VM Pulse.cmd`.
+- **Guest Dependencies**: Remote agents (`agent.py`) require only Python and `psutil`—`Flask` and `reportlab` are only required on the receiver/standalone machine.
 
-### Start the Ubuntu agent automatically
-
-This setup assumes the guest already has `~/VM-Pulse/agent.py` and `~/VM-Pulse/.venv/bin/python` with `psutil` installed. Use the [manual setup](#3-start-the-ubuntu-agent) first if needed. Only use a trusted VirtualBox host-only network. The receiver uses HTTP.
-
-1. Stop any manual Ubuntu agent and the old Windows launcher with **Ctrl+C** in each terminal.
-2. Open **Start VM Pulse.cmd** on Windows. Choose **3**, enter the host-only address (for example `192.168.56.1`) and choose whether to share Windows processes. Keep the displayed receiver token private.
-3. Copy [ubuntu.py](ubuntu.py) into the guest's `~/VM-Pulse` folder. With SSH available, run this from the Windows project folder, substituting the guest login and address.
-
-   ```powershell
-   scp .\ubuntu.py username@192.168.56.101:~/VM-Pulse/
-   ```
-
-   Without SSH, download directly inside Ubuntu.
-
-   ```bash
-   cd ~/VM-Pulse
-   wget -O ubuntu.py https://raw.githubusercontent.com/PrudhviRaavi/VM-Pulse/main/ubuntu.py
-   ```
-
-4. On Ubuntu, run the installer once as the regular guest user.
-
-   ```bash
-   cd ~/VM-Pulse
-   python3 ubuntu.py
-   ```
-
-   Defaults are `--host 192.168.56.1 --name Ubuntu-01`. Add these options with your own values if needed. Choose whether to share the Ubuntu process list. Type the receiver token at the hidden prompt. If sudo asks for a password, enter the Ubuntu login password. The installer verifies the token before saving it. Rerun setup to change the address, token or process preference.
-
-5. Check **Machines** for fresh Ubuntu readings. On subsequent runs choose **2** on Windows and start the VM in either order. The agent starts at guest boot, runs without a login and retries while the receiver is down. The launcher leaves starting the VM itself to you. Do not start a duplicate manual agent.
-
-The user service uses `loginctl enable-linger`, so this account's user services can run at boot and after logout. Useful Ubuntu commands include
-
-```bash
-systemctl --user status vm-pulse-agent
-systemctl --user stop vm-pulse-agent
-systemctl --user start vm-pulse-agent
-python3 ~/VM-Pulse/ubuntu.py --remove
-```
-
-Removal disables the service and deletes the guest token. It leaves other user services alone. If no other services need lingering and it was previously off, you can undo it with `sudo loginctl disable-linger "$USER"`.
-
-The launcher stores the paired token under `%LOCALAPPDATA%\VM-Pulse\receiver.dpapi` using Windows user-scoped DPAPI. Ubuntu saves it outside the repository in `~/.config/vm-pulse/agent.env` with mode `0600`. Option **3** displays the existing token again. To rotate it, stop the launcher, remove the Windows token file and repeat pairing for every guest. An explicit `VM_PULSE_TOKEN` takes precedence in option **2** and must be unset for option **3**. The manual `app.py --listen` command has its own token handling.
-
-## Installation and Setup
-
-### Windows (PowerShell)
+### Windows Setup (PowerShell)
 
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### Ubuntu / Debian
+### Ubuntu / Debian Setup
 
 ```bash
 sudo apt update && sudo apt install -y python3 python3-venv python3-pip
@@ -229,130 +251,282 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-## Running the Application
-
-### Local Monitoring
-
-Windows:
-```powershell
-.\.venv\Scripts\python.exe app.py --name Windows-01
-```
-
-Ubuntu:
-```bash
-.venv/bin/python app.py --name Ubuntu-01
-```
-
-Open `http://127.0.0.1:5050` in your browser. The `data/vm_pulse.db` database is created automatically on first startup.
-
-Optional threshold override flags:
-```powershell
-.\.venv\Scripts\python.exe app.py --name Windows-01 --cpu 75 --ram 80 --disk 90
-```
-
-## Multi-VM Monitoring
-
-The example below uses one Windows host and one Ubuntu guest. Replace `192.168.56.1` throughout with the **Windows host-only adapter's IPv4 address**. Each agent needs a unique machine name.
-
-### 1. Configure VirtualBox
-
-In **File > Tools > Network**, create or select a host-only network with DHCP enabled. On the Ubuntu VM, set **Adapter 1** to **NAT** for package downloads and **Adapter 2** to **Host-only Adapter** for monitoring. Check the host-only address with `ipconfig` on Windows and the guest address with `ip -br -4 addr` on Ubuntu.
-
-### 2. Start the Windows receiver
-
-From the project directory in PowerShell, run the receiver and leave this terminal open.
-
-```powershell
-.\.venv\Scripts\python.exe app.py --listen 192.168.56.1
-```
-
-Use the receiver token printed at startup or the value you configured in `VM_PULSE_TOKEN`. Enter it privately at each agent's hidden prompt. Keep tokens out of commands, screenshots and commits.
-
-### 3. Start the Ubuntu agent
-
-Copy [agent.py](agent.py) to the guest using SCP or a shared folder. The guest needs only Python, virtual environment support and `psutil`. In the directory containing `agent.py`, run the first two commands once, then start the agent.
+For an **agent-only Ubuntu VM** (when only running `agent.py` and `ubuntu.py`), installing `psutil` alone is sufficient:
 
 ```bash
+mkdir -p ~/VM-Pulse && cd ~/VM-Pulse
 python3 -m venv .venv
 .venv/bin/python -m pip install "psutil>=6,<8"
-.venv/bin/python agent.py --server http://192.168.56.1:5050 --name Ubuntu-01 --enable-processes
 ```
 
-### 4. Include the Windows host in the comparison
+---
 
-Open a second PowerShell window in the project directory. The receiver collects incoming readings, so run a separate agent for the host's own metrics.
+## Windows Standalone Setup
 
-```powershell
-.\.venv\Scripts\python.exe agent.py --server http://192.168.56.1:5050 --name Windows-01 --enable-processes
+Use standalone mode when monitoring a single Windows computer on `http://127.0.0.1:5050`:
+
+1. **Quick Launch**: Double-click [Start VM Pulse.cmd](Start%20VM%20Pulse.cmd) and enter **`1`**.
+2. **Command-Line Launch**:
+   ```powershell
+   .\.venv\Scripts\python.exe app.py --name Windows-01
+   ```
+3. **Optional CLI Threshold / Port Overrides** (CLI overrides take precedence over saved UI thresholds):
+   ```powershell
+   .\.venv\Scripts\python.exe app.py --name Windows-01 --port 5050 --cpu 75 --ram 80 --disk 90
+   ```
+
+Open `http://127.0.0.1:5050` in a browser. The SQLite database (`data/vm_pulse.db`) is initialized automatically on startup.
+
+---
+
+## Windows and Ubuntu VirtualBox Setup
+
+### Step 1: Configure VirtualBox Networking
+
+1. Open **Oracle VirtualBox > File > Tools > Network** and ensure a **Host-Only Ethernet Adapter** (e.g., `192.168.56.1/24`) exists.
+2. On the Ubuntu Server VM (`VM Settings > Network`):
+   - **Adapter 1**: `NAT` (for `apt` and `pip` downloads).
+   - **Adapter 2**: `Host-only Adapter`.
+3. Verify the host IPv4 address (`ipconfig` on Windows) and guest IPv4 address (`ip -br -4 addr` on Ubuntu).
+
+### Step 2: Run via Launcher (Recommended) or Manual Commands
+
+#### Manual Receiver + Dual-Agent Commands (Alternative to `launch.py`)
+
+- **Windows Receiver Terminal**:
+  ```powershell
+  .\.venv\Scripts\python.exe app.py --listen 192.168.56.1
+  ```
+- **Windows Host Agent Terminal**:
+  ```powershell
+  .\.venv\Scripts\python.exe agent.py --server http://192.168.56.1:5050 --name Windows-01 --enable-processes
+  ```
+- **Ubuntu Guest Agent Terminal** (if not using the systemd auto-start setup):
+  ```bash
+  .venv/bin/python agent.py --server http://192.168.56.1:5050 --name Ubuntu-01 --enable-processes
+  ```
+
+Each prompt accepts the receiver token via hidden input (`getpass`) or the `VM_PULSE_TOKEN` environment variable.
+
+---
+
+## Launcher Options and Their Purposes
+
+Running [Start VM Pulse.cmd](Start%20VM%20Pulse.cmd) (which creates `.venv` if absent, verifies `flask`, `psutil`, and `reportlab`, and executes [launch.py](launch.py)) presents three options:
+
+| Option | Mode | What It Does |
+| --- | --- | --- |
+| **`1`** | Windows only | Starts `app.py --name <computer-name>` on `http://127.0.0.1:5050` with local telemetry and opens the dashboard in the default browser. |
+| **`2`** | VirtualBox lab (receiver + Windows agent) | Detects local private IPv4 adapters (`10/8`, `172.16/12`, `192.168/16`), asks whether to share Windows processes (`--enable-processes`), reuses the saved DPAPI token (or `VM_PULSE_TOKEN`), starts `app.py --listen <ip>` and `agent.py`, and opens `http://<ip>:5050`. |
+| **`3`** | Pair Ubuntu for automatic startup + start lab | Ensures `VM_PULSE_TOKEN` is unset, reads or creates the persistent DPAPI receiver token, prints it **once** in the host terminal for pairing, instructs you to run `python3 ubuntu.py` on Ubuntu, and starts the receiver + Windows agent. |
+
+> Keep the launcher terminal open while monitoring; pressing **Ctrl+C** shuts down both the Flask receiver and the Windows agent cleanly.
+
+---
+
+## First-Time Ubuntu Pairing
+
+Assuming `~/VM-Pulse/agent.py` and `~/VM-Pulse/.venv/bin/python` (with `psutil`) are present on Ubuntu:
+
+1. Stop any old manual Ubuntu agent or Windows launcher with **Ctrl+C**.
+2. Start **Start VM Pulse.cmd** on Windows, select **`3`**, pick your host-only IPv4 address (e.g., `192.168.56.1`), and copy the printed receiver token privately.
+3. Copy [ubuntu.py](ubuntu.py) to `~/VM-Pulse` on Ubuntu (`scp .\ubuntu.py user@192.168.56.101:~/VM-Pulse/` or `wget -O ubuntu.py https://raw.githubusercontent.com/PrudhviRaavi/VM-Pulse/main/ubuntu.py`).
+4. Run the installer once as your normal non-root user:
+   ```bash
+   cd ~/VM-Pulse
+   python3 ubuntu.py
+   ```
+   Optional overrides: `python3 ubuntu.py --host 192.168.56.1 --name Ubuntu-01`.
+5. Answer the prompt (`Share the Ubuntu process list? [y/N]`), enter the hidden receiver token (validated live via `POST /api/agent/check`), and enter your `sudo` password if prompted to enable `loginctl enable-linger`.
+
+---
+
+## Automatic Startup After Initial Pairing
+
+Once paired:
+
+- **Ubuntu**: `ubuntu.py` writes `~/.config/vm-pulse/agent.env` (`0600`) and installs `~/.config/systemd/user/vm-pulse-agent.service` (`Restart=always`, `RestartSec=15`, `NoNewPrivileges=yes`, `WantedBy=default.target`). Because user lingering is enabled, `agent.py` starts automatically when the VM boots—even without logging in via SSH or console—and retries every `2` seconds until the Windows receiver becomes reachable.
+- **Windows**: Run **Start VM Pulse.cmd** and choose **`2`**. The launcher silently reuses the token encrypted in `%LOCALAPPDATA%\VM-Pulse\receiver.dpapi`, so both `Windows-01` and `Ubuntu-01` appear **Online** automatically in any boot order.
+
+Useful Ubuntu service commands:
+
+```bash
+systemctl --user status vm-pulse-agent      # Check agent health & logs
+systemctl --user stop vm-pulse-agent        # Temporarily pause guest telemetry
+systemctl --user start vm-pulse-agent       # Resume guest telemetry
+python3 ~/VM-Pulse/ubuntu.py --remove       # Uninstall service & delete saved guest token
 ```
 
-Process reporting is optional. Omit `--enable-processes` on either agent to keep its process list private.
+*(If no other user services require lingering after `--remove`, optionally run `sudo loginctl disable-linger "$USER"`.)*
 
-### 5. Check the dashboard
+---
 
-Open `http://192.168.56.1:5050` on Windows and select **Machines**. Look for two machines online and advancing **Last Sample** times for both. A machine marked **High** is still reporting but has crossed a resource threshold.
+## Resource Monitoring and Analytics
 
-## Database Architecture
+### Multi-Machine Inventory & Side-by-Side Comparison
 
-VM Pulse initializes `data/vm_pulse.db` automatically using SQLite in WAL mode:
-- **`machines`**: Stores machine names and slowly changing hardware/OS specifications (writes occur only when the metadata hash changes).
-- **`readings`**: Stores timestamped UTC readings (`cpu`, `ram`, `disk`, byte counters, network rates, `alert_state`), indexed on `(machine_name, ts)` and `(ts)`.
-- **`alert_incidents`**: Tracks incident lifecycle (`status`, `severity`, `start_ts`, `end_ts`, `peak_value`, `acknowledged`).
-- **`settings`**: Stores validated UI and monitoring configuration.
+![Machines page showing monitored inventory table and side-by-side comparison](docs/screenshots/04-machines-comparison.png)
+*Machines page showing live fleet counts (`Total: 2`, `Online: 2`, `Offline: 0`, `High Usage: 1`), per-machine summary table, and side-by-side Resource Comparison across `Ubuntu-01` and `Windows-01`.*
 
-Expired readings and resolved alerts older than the configured retention period (default **7 days**) are purged automatically.
+![System Information and Disk Partitions on Machines view](docs/screenshots/05-system-information.png)
+*Detailed hardware/OS inventory and mounted partition table collected without hardcoding or fabricating unsupported hardware attributes.*
 
-## Alert Management
+### Historical Resource Analytics & SQLite Persistence
 
-Default inclusive thresholds (`reading >= threshold`) are **CPU: 80%**, **RAM: 85%**, **Disk: 90%**:
-- **Normal**: Below threshold.
-- **Warning**: At or above threshold, below critical cutoff.
-- **Critical**: At or above `min(98, limit + 10)` (or `min(99, limit + 5)` when `limit >= 90`).
-- **Offline**: No reading received within `10` seconds (`STALE`).
+- Telemetry is written to WAL-mode SQLite (`data/vm_pulse.db`) across `machines` (only written when hardware metadata hash changes), `readings`, `alert_incidents`, `settings`, and `schema_meta`.
+- Retention defaults to `7` days (configurable from `1` to `365` days in Settings) with automatic background cleanup.
+- **Timestamp-Weighted Analytics**: Averages, minimums, maximums, and breach durations integrate elapsed intervals between consecutive samples while **excluding offline outages** (`dt >= 10s`) rather than counting missing intervals as `0%`.
 
-Active alerts deduplicate consecutive high readings into a single incident, resolve automatically when readings return below threshold, and separate offline periods from normal resolution. Acknowledging an alert records operator review without prematurely resolving the incident.
+![Resource Analytics page displaying 15-minute SQLite history, KPI summaries, spike envelopes, and network throughput](docs/screenshots/06-resource-analytics.png)
+*Resource Analytics (`Last 15 minutes`, `346` samples): CPU average `60.7%` / max `100.0%`, RAM average `90.4%` / max `98.4%`, monitored duration `13m 17s`, threshold breach count (`24`), peak-preserving historical trends, and network throughput graph.*
 
-### PDF alert dates
+![Resource Analytics breach and duration breakdown table](docs/screenshots/07-analytics-breach-breakdown.png)
+*Resource Breach & Duration Breakdown showing average, minimum, maximum, threshold breach count, and exact duration above thresholds.*
 
-The PDF lists the latest 12 incidents that **started** on the selected machine during the report period, including both endpoints. Timestamps in the PDF are UTC. Older incidents stay on the Alerts page, even when they continued into the report window. Export a new PDF to see the updated filtering.
+### Real-Time Network Monitoring
 
-## Testing
+![Network monitoring page showing upload and download speeds and period vs cumulative counters](docs/screenshots/09-network-monitoring.png)
+*Network page (`Last 15 minutes`): live Download/Upload rates computed via `time.monotonic()` byte counter deltas with reset guards, clearly separating period data transferred from cumulative OS counters.*
 
-Run the automated test suite from the project folder.
+![Network interfaces table showing per-interface link state, speed, bytes, packets, and errors](docs/screenshots/10-network-interfaces.png)
+*Per-interface breakdown reporting link status, link speed, OS RX/TX bytes, packet counts, and error counters across `Wi-Fi`, `Ethernet 2`, and virtual/loopback adapters.*
+
+### Settings & Configuration
+
+![Settings page displaying appearance, monitoring interval, thresholds, database statistics, and app stack](docs/screenshots/13-settings-configuration.png)
+*Settings page managing Light/Dark/System themes, sidebar state, refresh interval (`2s`), default range, integer thresholds (`1–100%`), retention period (`7` days), SQLite storage stats (`5,283` readings tracked in screenshot), and historical CSV export—protected by localhost + CSRF + same-origin verification.*
+
+---
+
+## Graph Peak Preservation and Threshold Visualization
+
+VM Pulse 2.0's SVG charting pipeline (`core/database.py` + `static/js/charts.js`) is designed so transient CPU/RAM spikes remain visible across both live 2-second views and multi-hour SQLite downsampled views:
+
+1. **Exact Raw Sampling (`1m` / Short Ranges)**: When point counts fall at or below `max_points`, charts render every 2-second reading directly without smoothing.
+2. **Segment-Aware SQLite Downsampling**: For longer time windows, `Database.get_readings()` first uses SQL window functions (`LAG(ts)`) to split contiguous runs wherever a gap `>= 10s` (`STALE`) or missing network reading occurs, preventing long buckets from bridging outages.
+3. **Minimum–Maximum Spike Envelopes**: Each downsampled bucket calculates `AVG`, `MIN`, and `MAX` (`cpu_min`/`cpu_max`, `ram_min`/`ram_max`, `disk_min`/`disk_max`) and plots a subtle vertical/shaded min–max envelope around the averaged line so spikes to `100%` are never flattened away.
+4. **Exact Peak Timestamps & Peak Markers**: Using SQLite `MAX(printf('%08.4f|%.6f', val, ts))`, every bucket preserves the exact peak timestamp (`cpu_peak_ts`, `ram_peak_ts`, `disk_peak_ts`), enabling peak callout pills (e.g., `CPU 9.2% · 11:32:00`, `RAM 98.4% · 11:20:32`) directly on the canvas.
+5. **Summary Strip (`Cur / Min / Avg / Max`)**: Both `Live Resource History` and `Resource Analytics` display a live metric bar showing current status (or `Offline`), minimum, average, and maximum with exact `@ HH:MM:SS` peak time.
+6. **Warning (`W`) & Critical (`C`) Threshold Lines**: Horizontal dashed guides render Warning limits (`80% / 85% / 90%`) and calculated Critical cutoffs (`90% / 95% / 95%`) in a dedicated right axis gutter with a persistent `Thresholds` toggle saved in `localStorage`.
+7. **Adaptive Clock Formatting & Enriched Tooltips**: Axis ticks scale automatically between `HH:MM:SS`, `HH:MM`, and `Mon DD HH:MM`; hovering locks a vertical crosshair and reports exact values alongside bucket min–max ranges when downsampled.
+8. **Outage Gaps & Theme Compatibility**: Outage intervals (`gap_before` or `dt >= STALE`) break SVG paths cleanly rather than drawing misleading drops to zero, and all colors bind to theme CSS variables.
+
+![Ubuntu-01 15-minute chart showing a clean break in telemetry lines across an offline and reconnection gap](docs/screenshots/14-ubuntu-reconnection-gap.png)
+*Reconnection gap handling on `Ubuntu-01`: an agent interruption creates a clean non-interpolated gap in the chart without zeroing out telemetry, resuming immediately upon reconnection.*
+
+---
+
+## Process Monitoring
+
+![Processes page showing Top CPU Consumers, Top Memory Consumers, and paginated read-only process table](docs/screenshots/08-processes-monitoring.png)
+*Read-only Process Monitor with CPU/RAM top consumers, real-time search by name or PID, status filter (`Running`, `Sleeping`, etc.), column sorting, and pagination.*
+
+- Process CPU percentages are cached on a ~6-second cycle (`sample_processes_here` / `DETAILS_INTERVAL`) and normalized `0–100%` across logical CPUs, gracefully ignoring `NoSuchProcess`, `AccessDenied`, and `ZombieProcess`.
+- Process inspection is strictly **read-only** (no terminate/kill controls, no command-line arguments or environment variables collected).
+- In Multi-VM receiver mode, guest process lists are only shown when that agent explicitly passes `--enable-processes`; the receiver never substitutes host processes for a guest.
+
+---
+
+## Alerts and Notifications
+
+![Alerts page showing active warning incident, resolved CPU spikes, connectivity incident, filters, and Acknowledge button](docs/screenshots/11-alerts-management.png)
+*Alert Management view listing ongoing RAM threshold warning (`Windows-01`), resolved CPU critical/warning spikes with observed and peak values, resolved `Ubuntu-01` offline incident (`29s`), and non-resolving `Acknowledge` control.*
+
+- **Inclusive Thresholds**: Default limits trigger when `reading >= limit`: **CPU `80%`**, **RAM `85%`**, **Disk `90%`**.
+- **Transparent Severity Rules (`core/alerts.py`)**:
+  - `Warning`: `limit <= value < critical_cutoff(limit)`
+  - `Critical`: `value >= min(98, limit + 10)` (or `min(99, limit + 5)` when `limit >= 90`)
+  - `Offline`: Tracked separately when no sample arrives within `10` seconds (`STALE`), preventing stale readings from appearing current.
+- **Deduplication & Non-Resolving Acknowledge**: Sustained breaches update one open incident (`peak_value`, `last_ts`) instead of spamming new alerts every 2 seconds, auto-resolve once below threshold, and preserve open state even after operator acknowledgement.
+
+---
+
+## PDF Report Generation
+
+![Reports page displaying CSV and PDF export controls alongside a live telemetry preview](docs/screenshots/12-reports-export.png)
+*Reports page generating on-demand CSV (`/export.csv`) and A4 ReportLab PDF (`/export.pdf`) exports with pre-download telemetry summary previews.*
+
+Each A4 PDF (`core/reports.py`) includes:
+- **Header & Specifications**: VM Pulse branding, UTC generation timestamp, monitored window, OS/architecture/CPU/memory/disk capacity specs.
+- **Utilization Summary Table**: Average, minimum, peak values, threshold breach counts, and period network RX/TX totals.
+- **2×2 Vector Telemetry Graphs**: CPU, Memory, Disk (with threshold dashed lines), and Download/Upload Network traces preserving missing-sample gaps.
+- **Alert & Recommendation Sections**: Latest 12 alert incidents **whose `start_ts` falls inside the requested period** (in UTC), rule-based recommendations, missing-data indicators, and page footers.
+
+---
+
+## Security and Token-Based Authentication
+
+- **Bearer Authentication**: Remote ingestion (`POST /api/readings`, `POST /api/agent/details`, `POST /api/agent/check`) validates tokens with `secrets.compare_digest`. Invalid tokens return `401`; in standalone local mode these routes return `404`.
+- **Bounded Payloads**: `/api/readings` strictly enforces a `4096`-byte limit (`413` on overflow), and `/api/agent/details` enforces `65536` bytes with strict schema/range validation (`validate()`, `validate_details()`).
+- **Local Token Protection**:
+  - Windows `launch.py`: Protects the generated 32-hex token in `%LOCALAPPDATA%\VM-Pulse\receiver.dpapi` via Windows user-scoped `CryptProtectData` (DPAPI) unless overridden by `VM_PULSE_TOKEN`.
+  - Ubuntu `ubuntu.py`: Saves `VM_PULSE_TOKEN` outside the repository in `~/.config/vm-pulse/agent.env` with `0600` permissions inside a `0700` directory.
+- **No Secret Leakage**: Receiver tokens are never rendered into HTML templates, JSON API snapshots, downloadable CSV/PDF exports, or committed files.
+- **Admin Mutation Protection**: `POST /api/settings`, `POST /api/settings/reset`, and `POST /api/alerts/<id>/acknowledge` enforce `X-VM-Pulse-CSRF`, same-origin `Origin` / `Sec-Fetch-Site` headers, and local host IP restrictions (`_check_admin_authorization`).
+
+---
+
+## Actual Testing and Validation Results
+
+Automated unit tests and live VirtualBox hardware tests are reported separately below.
+
+### Automated Regression Suite (Windows Python `unittest`)
+
+Executed via:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -v
 ```
 
-The suite covers monitoring, chart gaps, network totals, PDF alert periods, launcher pairing and guest service setup. The service installation test uses mocks and runs on POSIX systems. Run it separately from the live VirtualBox checks below.
-
-### VirtualBox lab results
-
-On 24 December 2026, a Windows 11 host ran the Flask receiver and the `Windows-01` agent. The `Ubuntu-01` agent ran inside Ubuntu Server 24.04.5 LTS with 2 virtual CPUs, 2 GiB of memory and a 15 GB virtual disk.
-
-| Check | Observed result |
+| Metric | Verified Result |
 | --- | --- |
-| Live monitoring | The dashboard showed two machines online with separate CPU, memory, disk and network readings. |
-| Memory warning | Windows reached 85.8% RAM usage, above the 85% threshold. Ubuntu remained healthy at 17.6% RAM usage. |
-| Agent interruption | After the Ubuntu agent stopped, the receiver marked Ubuntu offline in about 10 seconds and showed its live metrics as unavailable. Windows kept reporting. |
-| Recovery | Restarting the agent with the same name restored `Ubuntu-01` and resolved the connectivity incident. The dashboard returned to two online machines. |
-| Reporting | The Ubuntu CSV contained 265 readings. A separate PDF export included 266 samples and the resolved incident. |
+| Total tests discovered | `39` (`test_monitor.py`, `tests/test_boot_reports.py`, `tests/test_features.py`, `tests/test_lab.py`) |
+| Passed | `38` |
+| Failed | `0` |
+| Skipped | `1` (`test_service_install_and_remove` — POSIX/Linux user `systemd` mock test skipped on Windows) |
 
-For a guest service, stop and start it with the systemctl commands above to repeat the connectivity check. For a manual agent, press **Ctrl+C** in the Ubuntu agent terminal only. Keep the VM, receiver and Windows agent running. Wait for **Offline**, then rerun the Ubuntu agent command and check **Machines** and **Alerts**.
+Covered areas include `psutil` sample format, threshold boundary & deduplication rules, offline/reconnection detection, network monotonic delta & counter-reset handling, SQLite restart persistence & retention, peak-preserving downsampling & outage-gap segmentation, recommendation classification, CSRF/token auth & payload bounds, launcher pairing (`launch.py`, `lab_token.py`), CSV/PDF export validation, and `ubuntu.py` service generation.
+
+### Live VirtualBox Lab & Browser Validation (Manual + Visual Inspection)
+
+- **Host Environment**: Windows 11 laptop (`Windows-01`, 8 logical / 4 physical CPUs, ~8 GB RAM), running Python `3.13.7`.
+- **Guest Environment**: Oracle VirtualBox running Ubuntu Server `24.04.5 LTS` (`Ubuntu-01`, `Linux 6.8.0-163-generic`, 2 virtual CPUs, ~2 GiB RAM, 15 GB virtual disk) over NAT + Host-only adapter (`192.168.56.1` ↔ `192.168.56.101`).
+- **Validated Workflows**:
+  1. **Standalone Windows Monitoring**: Verified live telemetry, local process table, settings persistence, and exports on `127.0.0.1:5050`.
+  2. **Simultaneous Host + Guest Monitoring**: Observed `Windows-01` (crossing `85%` RAM threshold into Warning/Critical) alongside healthy `Ubuntu-01` telemetry on the same `Overview`, `Machines`, and `Machine Comparison` pages.
+  3. **Token Pairing, Boot Auto-Start & Auto-Reconnection**: Paired via launcher option `3` and `python3 ubuntu.py`; verified automatic systemd boot startup (`active`), receiver restart recovery, and non-interpolated outage gaps followed by automatic reconnection.
+  4. **Graph Spikes & PDF Exports**: Verified peak markers (`100.0%` CPU / `98.4%` RAM spikes) preserved across downsampled 15-minute Analytics views and exported valid CSV and A4 PDF reports for both `Windows-01` and `Ubuntu-01`.
+  5. **Browser & Responsive Verification**: Verified in Microsoft Edge across Light and Dark themes and desktop/laptop/mobile viewports (`1920×1080`, `1366×768`, `390×844`) with zero console errors and zero unintended horizontal overflow in the final verified build.
+
+---
+
+## Troubleshooting Guide
+
+| Symptom | Likely Cause | Fix |
+| --- | --- | --- |
+| `401 Unauthorized` / `Token rejected` on agent | Receiver restarted with a new ephemeral token (`app.py --listen`) or DPAPI/agent token mismatch | With the launcher, run Option `3` once to view the saved token and re-run `python3 ubuntu.py`; for manual runs, restart agents with the printed token or set `VM_PULSE_TOKEN`. |
+| Guest stays `Offline` on `Machines` | Wrong host-only IPv4 selected or Windows Firewall blocking TCP `5050` on the host-only profile | Verify adapter IPs (`ipconfig` / `ip -br -4 addr`), allow Python inbound traffic on port `5050` on the private/VirtualBox adapter, and verify with `systemctl --user status vm-pulse-agent`. |
+| `ubuntu.py` prompts `systemd user bus` or stops after SSH logout | `systemd --user` lingering is disabled | Re-run `python3 ubuntu.py` and enter your `sudo` password when it executes `sudo loginctl enable-linger "$USER"`. |
+| Guest `Processes` page shows `Unavailable` | `--enable-processes` was not enabled for that guest | Re-run pairing (`python3 ubuntu.py`) and answer `y` to process sharing, or add `--enable-processes` when launching `agent.py`. |
+| No VirtualBox host-only IP listed in `launch.py` | Host-only adapter disabled or unconfigured in VirtualBox | Create/enable a Host-Only Network in VirtualBox (**File > Tools > Network**) with DHCP enabled and re-run the launcher. |
+| High RAM warning immediately on Windows host | Modest 8 GB host running browser + VirtualBox VM simultaneously | Expected real reading from `Windows-01`; adjust threshold in **Settings** (`>= 1` to `<= 100`) if desired, or review **Top 5 Processes**. |
+
+---
 
 ## Technical Limitations
 
-- **Network isolation.** The Flask receiver uses plain HTTP. Bind it only to a trusted, isolated host-only network.
-- **Read-only monitoring.** VM Pulse cannot terminate processes, control VM power or change resource allocations.
-- **Test coverage.** The lab covered one Windows host and one Ubuntu guest. Multiple simultaneous guest VMs remain untested.
-- **Report interpretation.** The dashboard and PDF break lines when consecutive readings are at least 10 seconds apart. A gap alone cannot distinguish a stopped agent from an intentionally slow sampling interval. Check the timestamps and connectivity incidents. Independently generated exports can contain different sample counts while monitoring continues.
+- **Trusted Network Scope**: The Flask receiver uses plain HTTP (no TLS). Deploy only on localhost or a private, isolated VirtualBox host-only network—never expose `--listen` to the public internet.
+- **Read-Only Telemetry**: VM Pulse cannot terminate processes, start/stop VirtualBox VMs, or resize guest CPU/RAM allocations.
+- **Single-Guest Validation Scope**: Multi-VM lab verification covered one Windows 11 host and one Ubuntu Server 24.04.5 LTS guest simultaneously; scaling across multiple concurrent VirtualBox guests has not been benchmarked.
+- **Visual Gap Interpretation**: Charts break traces whenever consecutive timestamps differ by `10` seconds or more (`STALE`). Check sample timestamps and **Alerts** connectivity records to distinguish a stopped agent from a user-configured sampling interval `>= 10s`.
+
+---
 
 ## Author
 
 **Raavi Prudhvi Krishna**
 
-B.Tech — Computer Science and Engineering
-(Artificial Intelligence and Data Science)
+B.Tech — Computer Science and Engineering (Artificial Intelligence and Data Science)
 
 Hindustan Institute of Technology and Science, Chennai
 
