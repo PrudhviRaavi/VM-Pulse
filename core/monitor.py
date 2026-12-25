@@ -580,7 +580,10 @@ class CoreMonitor:
         last = records[-1] if records else None
         online = bool(last and (now - last["t"]) < STALE)
         recs = generate_recommendations(name, online, last, records, limits)
-        alerts = self.alerts.list_incidents(machine=name, now=now, limit=25)
+        # One extra row tells the PDF whether the 12-row table was truncated.
+        alerts = self.alerts.list_incidents(
+            machine=name, now=now, started_from=start, started_to=end, limit=13
+        )
         mode_label = "Local monitor" if self.local_mode else "Multi-VM receiver"
 
         if self.local_mode and self._static_local_info:

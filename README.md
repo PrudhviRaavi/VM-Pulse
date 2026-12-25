@@ -115,6 +115,7 @@ VM-Pulse/
 ├── app.py
 ├── agent.py
 ├── launch.py
+├── ubuntu.py
 ├── Start VM Pulse.cmd
 ├── requirements.txt
 ├── README.md
@@ -125,6 +126,7 @@ VM-Pulse/
 │   ├── alerts.py
 │   ├── analytics.py
 │   ├── database.py
+│   ├── lab_token.py
 │   ├── monitor.py
 │   ├── network.py
 │   ├── recommendations.py
@@ -152,6 +154,7 @@ VM-Pulse/
 │       └── state.js
 └── tests/
     ├── __init__.py
+    ├── test_boot_reports.py
     ├── test_features.py
     └── test_lab.py
 ```
@@ -162,9 +165,52 @@ Extract the project to a writable folder. Double-click **Start VM Pulse.cmd**. O
 
 - Choose **1** for Windows monitoring on localhost. The dashboard opens in the default browser.
 - Choose **2** to run the receiver and Windows agent together. Enter the IPv4 address of the VirtualBox host-only adapter, then choose whether to share the Windows process list. Verify the adapter in `ipconfig` first. Other private interfaces can also appear in the list.
-- For the Ubuntu guest, [start the Ubuntu agent](#3-start-the-ubuntu-agent) in the VM or an SSH session. Use the receiver token shown in the Windows window. The launcher leaves the VM and guest agent under your control.
+- Choose **3** once to pair an Ubuntu guest for automatic startup. After pairing, use **2** each time you start the lab. For temporary sessions you can still [run the agent manually](#3-start-the-ubuntu-agent).
 
-Keep the launcher window open while monitoring. Press **Ctrl+C** in the Ubuntu agent terminal and then the Windows launcher to stop both sides. The manual commands below also remain available.
+Keep the launcher open while monitoring. **Ctrl+C** stops the receiver and its Windows agent.
+
+### Start the Ubuntu agent automatically
+
+This setup assumes the guest already has `~/VM-Pulse/agent.py` and `~/VM-Pulse/.venv/bin/python` with `psutil` installed. Use the [manual setup](#3-start-the-ubuntu-agent) first if needed. Only use a trusted VirtualBox host-only network. The receiver uses HTTP.
+
+1. Stop any manual Ubuntu agent and the old Windows launcher with **Ctrl+C** in each terminal.
+2. Open **Start VM Pulse.cmd** on Windows. Choose **3**, enter the host-only address (for example `192.168.56.1`) and choose whether to share Windows processes. Keep the displayed receiver token private.
+3. Copy [ubuntu.py](ubuntu.py) into the guest's `~/VM-Pulse` folder. With SSH available, run this from the Windows project folder, substituting the guest login and address.
+
+   ```powershell
+   scp .\ubuntu.py username@192.168.56.101:~/VM-Pulse/
+   ```
+
+   Without SSH, download directly inside Ubuntu.
+
+   ```bash
+   cd ~/VM-Pulse
+   wget -O ubuntu.py https://raw.githubusercontent.com/PrudhviRaavi/VM-Pulse/main/ubuntu.py
+   ```
+
+4. On Ubuntu, run the installer once as the regular guest user.
+
+   ```bash
+   cd ~/VM-Pulse
+   python3 ubuntu.py
+   ```
+
+   Defaults are `--host 192.168.56.1 --name Ubuntu-01`. Add these options with your own values if needed. Choose whether to share the Ubuntu process list. Type the receiver token at the hidden prompt. If sudo asks for a password, enter the Ubuntu login password. The installer verifies the token before saving it. Rerun setup to change the address, token or process preference.
+
+5. Check **Machines** for fresh Ubuntu readings. On subsequent runs choose **2** on Windows and start the VM in either order. The agent starts at guest boot, runs without a login and retries while the receiver is down. The launcher leaves starting the VM itself to you. Do not start a duplicate manual agent.
+
+The user service uses `loginctl enable-linger`, so this account's user services can run at boot and after logout. Useful Ubuntu commands include
+
+```bash
+systemctl --user status vm-pulse-agent
+systemctl --user stop vm-pulse-agent
+systemctl --user start vm-pulse-agent
+python3 ~/VM-Pulse/ubuntu.py --remove
+```
+
+Removal disables the service and deletes the guest token. It leaves other user services alone. If no other services need lingering and it was previously off, you can undo it with `sudo loginctl disable-linger "$USER"`.
+
+The launcher stores the paired token under `%LOCALAPPDATA%\VM-Pulse\receiver.dpapi` using Windows user-scoped DPAPI. Ubuntu saves it outside the repository in `~/.config/vm-pulse/agent.env` with mode `0600`. Option **3** displays the existing token again. To rotate it, stop the launcher, remove the Windows token file and repeat pairing for every guest. An explicit `VM_PULSE_TOKEN` takes precedence in option **2** and must be unset for option **3**. The manual `app.py --listen` command has its own token handling.
 
 ## Installation and Setup
 
@@ -266,15 +312,19 @@ Default inclusive thresholds (`reading >= threshold`) are **CPU: 80%**, **RAM: 8
 
 Active alerts deduplicate consecutive high readings into a single incident, resolve automatically when readings return below threshold, and separate offline periods from normal resolution. Acknowledging an alert records operator review without prematurely resolving the incident.
 
+### PDF alert dates
+
+The PDF lists the latest 12 incidents that **started** on the selected machine during the report period, including both endpoints. Timestamps in the PDF are UTC. Older incidents stay on the Alerts page, even when they continued into the report window. Export a new PDF to see the updated filtering.
+
 ## Testing
 
-Run the automated test suite (`test_monitor.py`, `tests/test_features.py` and `tests/test_lab.py`):
+Run the automated test suite from the project folder.
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -v
 ```
 
-The suite includes the 20 original tests and 8 regression tests for chart gaps, network totals and launcher choices. Run it separately from the live VirtualBox checks below.
+The suite covers monitoring, chart gaps, network totals, PDF alert periods, launcher pairing and guest service setup. The service installation test uses mocks and runs on POSIX systems. Run it separately from the live VirtualBox checks below.
 
 ### VirtualBox lab results
 
@@ -288,7 +338,7 @@ On 24 December 2026, a Windows 11 host ran the Flask receiver and the `Windows-0
 | Recovery | Restarting the agent with the same name restored `Ubuntu-01` and resolved the connectivity incident. The dashboard returned to two online machines. |
 | Reporting | The Ubuntu CSV contained 265 readings. A separate PDF export included 266 samples and the resolved incident. |
 
-To repeat the connectivity check, press **Ctrl+C** in the Ubuntu agent terminal only. Keep the VM, receiver and Windows agent running. Wait for **Offline**, then rerun the Ubuntu agent command and check **Machines** and **Alerts**.
+For a guest service, stop and start it with the systemctl commands above to repeat the connectivity check. For a manual agent, press **Ctrl+C** in the Ubuntu agent terminal only. Keep the VM, receiver and Windows agent running. Wait for **Offline**, then rerun the Ubuntu agent command and check **Machines** and **Alerts**.
 
 ## Technical Limitations
 

@@ -365,7 +365,9 @@ def build_pdf_report(
         story.append(Paragraph(f"<b>{gaps} sampling {noun}.</b> Breaks in the lines mark missing readings.", body_style))
 
     # Alert summary
-    alert_heading = "Alert Summary" if len(alerts) <= 12 else "Alert Summary (latest 12 shown)"
+    alert_heading = "Alert Summary - Incidents started in this period"
+    if len(alerts) > 12:
+        alert_heading += " (latest 12 shown)"
     story.append(Paragraph(alert_heading, h2_style))
     if alerts:
         alert_rows = [["Resource", "Severity", "Status", "Peak", "Started (UTC)"]]
@@ -381,7 +383,7 @@ def build_pdf_report(
                 ]
             )
     else:
-        alert_rows = [["Resource", "Severity", "Status", "Peak", "Started (UTC)"], ["None", "Normal", "No alerts", "—", "—"]]
+        alert_rows = [["Resource", "Severity", "Status", "Peak", "Started (UTC)"], ["None", "—", "—", "—", "No incidents started in this period"]]
 
     al_tbl = Table(alert_rows, colWidths=[32 * mm, 26 * mm, 26 * mm, 24 * mm, 70 * mm], repeatRows=1)
     al_tbl.setStyle(

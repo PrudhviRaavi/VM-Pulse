@@ -208,6 +208,9 @@ class AlertManager:
         online_map: dict[str, bool] | None = None,
         now: float | None = None,
         limit: int = 200,
+        *,
+        started_from: float | None = None,
+        started_to: float | None = None,
     ) -> list[dict[str, Any]]:
         """Return incidents enriched with duration and stale/offline context."""
         rows = self.db.get_incidents(
@@ -216,6 +219,8 @@ class AlertManager:
             severity=severity,
             status=status,
             limit=limit,
+            started_from=started_from,
+            started_to=started_to,
         )
         # Overlay fresher in-memory metrics for active incidents
         with self._lock:

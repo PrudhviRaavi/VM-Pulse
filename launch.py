@@ -5,7 +5,6 @@ import ipaddress
 import logging
 import os
 from pathlib import Path
-import secrets
 import socket
 import subprocess
 import sys
@@ -16,6 +15,7 @@ import psutil
 from werkzeug.serving import make_server
 
 from app import DEFAULT_DB_PATH, Monitor, create_app, sample_here, sample_processes_here
+from core.lab_token import receiver_token
 
 ROOT = Path(__file__).resolve().parent
 PORT = 5050
@@ -44,9 +44,9 @@ def choose_host():
     return host
 
 
-def run(host, lab, processes=False):
+def run(host, lab, processes=False, *, pair=False):
     # Bind the server before handing a token to the local agent.
-    token = (os.getenv("VM_PULSE_TOKEN") or secrets.token_hex(16)) if lab else None
+    token, show_token = receiver_token(pair) if lab else (None, False)
     monitor = Monitor(db_path=str(ROOT / DEFAULT_DB_PATH), local_mode=not lab)
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
     server = make_server(host, PORT, create_app(monitor, token=token, listen_host=host), threaded=True)
@@ -54,9 +54,18 @@ def run(host, lab, processes=False):
     agent = None
     try:
         if lab:
-            print(f"Receiver token (keep private): {token}", flush=True)
-            print(f"In the Ubuntu agent folder run:\n.venv/bin/python agent.py --server {url} --name Ubuntu-01")
-            print("Enter this token at the hidden prompt. Add --enable-processes for guest processes.")
+            if show_token:
+                print(f"Receiver token (keep private): {token}", flush=True)
+            if pair:
+                print("Run python3 ubuntu.py in Ubuntu and enter the token once.")
+                print("Next time choose 2. Keep this window open until setup finishes.")
+            elif show_token:
+                print(f"In the Ubuntu agent folder run:\n.venv/bin/python agent.py --server {url} --name Ubuntu-01")
+                print("Enter this token at the hidden prompt. Add --enable-processes for guest processes.")
+            elif os.getenv("VM_PULSE_TOKEN"):
+                print("Using VM_PULSE_TOKEN instead of any saved pairing.")
+            else:
+                print("Using saved pairing. Start the Ubuntu VM to connect automatically.")
             args = [sys.executable, "agent.py", "--server", url, "--name", "Windows-01"]
             if processes:
                 args.append("--enable-processes")
@@ -78,16 +87,21 @@ def run(host, lab, processes=False):
 
 def main():
     print("VM Pulse 2.0\n  1  Windows only\n  2  VirtualBox lab (receiver + Windows agent)")
-    choice = input("Choose 1 or 2, or press Enter to exit: ").strip()
+    print("  3  Pair Ubuntu for automatic startup + start lab (shows saved token)")
+    choice = input("Choose 1, 2 or 3, or press Enter to exit: ").strip()
     if choice == "1":
         run("127.0.0.1", False)
-    elif choice == "2":
+    elif choice in ("2", "3"):
         host = choose_host()
         if host:
             opt_in = input("Share the Windows process list with this lab? [y/N] ").strip().lower()
-            run(host, True, opt_in in ("y", "yes"))
+            processes = opt_in in ("y", "yes")
+            if choice == "3":
+                run(host, True, processes, pair=True)
+            else:
+                run(host, True, processes)
     elif choice:
-        raise ValueError("Choose 1 or 2.")
+        raise ValueError("Choose 1, 2 or 3.")
 
 
 if __name__ == "__main__":
